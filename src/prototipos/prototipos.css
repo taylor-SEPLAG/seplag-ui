@@ -22117,13 +22117,7 @@
   gap: 6px;
 }
 
-.prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:nth-child(2),
-.prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:nth-child(2) {
-  width: 90px;
-  min-width: 90px;
-  max-width: 90px;
-  white-space: nowrap;
-}
+
 
 .prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:last-child,
 .prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:last-child {
@@ -22143,14 +22137,14 @@
   min-width: 90px;
   max-width: 90px;
 }
-.prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:nth-child(3),
-.prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:nth-child(3) {
+.prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:nth-child(2),
+.prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:nth-child(2) {
   width: auto;
   word-break: normal !important;
   overflow-wrap: anywhere;
 }
-.prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:nth-child(4),
-.prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:nth-child(4) {
+.prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:nth-child(3),
+.prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:nth-child(3) {
   width: 140px;
   min-width: 140px;
   max-width: 140px;
@@ -22160,4 +22154,11 @@
   padding-inline: 8px;
   margin-inline: 0;
   box-sizing: border-box;
+}
+
+.prototype-regime-juridico-listagem-table .p-datatable-thead > tr > th:last-child,
+.prototype-regime-juridico-listagem-table .p-datatable-tbody > tr > td:last-child {
+  width: 170px;
+  min-width: 170px;
+  max-width: 170px;
 }
