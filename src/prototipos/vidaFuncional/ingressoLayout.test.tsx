@@ -137,3 +137,20 @@ it('preserva a data da convocação informada na origem do processo seletivo',()
     if(anterior===undefined)delete dados['Data da convocação'];else dados['Data da convocação']=anterior;
   }
 });
+
+it('exibe edital e classificação no ingresso do contrato temporário', () => {
+  const {secoes}=abrir('3','mariana-1','Ingresso no serviço público');
+  expect(within(secoes[0]).getByText('Edital')).toBeTruthy();
+  expect(within(secoes[0]).getByText('Edital 001/2019')).toBeTruthy();
+  expect(within(secoes[0]).getByText('Classificação no certame')).toBeTruthy();
+  expect(within(secoes[0]).getByText('12º lugar')).toBeTruthy();
+});
+
+it('exibe a data de fim do exercício apenas no contrato temporário', () => {
+  const temporario=abrir('3','mariana-1','Ingresso no serviço público');
+  const campo=[...temporario.secoes[2].querySelectorAll('dl > div')].find(div=>div.querySelector('dt')?.textContent==='Data de fim do exercício');
+  expect(campo?.querySelector('dd')?.textContent).toBe('01/03/2022');
+  cleanup();
+  const efetivo=abrir('1','ana-1','Ingresso no serviço público');
+  expect(within(efetivo.secoes[2]).queryByText('Data de fim do exercício')).toBeNull();
+});

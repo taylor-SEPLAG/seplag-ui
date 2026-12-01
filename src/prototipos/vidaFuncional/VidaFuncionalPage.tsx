@@ -124,7 +124,7 @@ function detalhes(e: Evento):Record<string,Record<string,string>> {
       ingresso['Data da convocação']='—';
     }
     const funcionais=secoes['Dados Funcionais']??{};
-    const exercicio=['Jornada','Referência','Data da posse','Data de início do efetivo exercício'];
+    const exercicio=['Jornada','Referência','Data da posse','Data de início do efetivo exercício','Data de fim do exercício'];
     const origem=['Origem do novo vínculo','Vínculo anterior'];
     const selecionar=(dados:Record<string,string>,chaves:string[])=>Object.fromEntries(chaves.filter(chave=>chave in dados).map(chave=>[chave,dados[chave]]));
     return {
