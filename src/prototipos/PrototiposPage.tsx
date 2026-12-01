@@ -9178,7 +9178,7 @@ export function PrototiposCarreiraPage() {
             <BreadcrumbSeplag divided items={[{ label: "Cadastro" }, { label: "Cargo e Concurso" }, { label: "Carreira" }]} />
           }
         >
-          <div className="prototype-category-filters prototype-carreira-filters grid">
+          <div className="prototype-category-filters prototype-listagem-filtros-recuo prototype-carreira-filters grid">
             <TextFieldSeplag
               name="carreira"
               control={control}
@@ -9487,7 +9487,7 @@ export function PrototiposPerfilEspecialidadePage() {
   return <PrototypeSystemPage nomeSistema="GESTÃO DE PESSOAS" ambienteSistema="Teste" menuItems={menuGestaoPessoas}>
     <div className="prototype-page-content prototype-page-content--white">
       <CardSeplag title="Perfis Profissionais" cols="12" cardHeaderClassNames="prototype-carreira-card" headerNavigation={<BreadcrumbSeplag divided items={[{ label: "Cadastro" }, { label: "Cargo e Concurso" }, { label: "Perfil Profissional" }]} />}>
-        <div className="prototype-category-filters prototype-carreira-filters grid">
+        <div className="prototype-category-filters prototype-listagem-filtros-recuo prototype-carreira-filters grid">
           <TextFieldSeplag name="termo" control={control} label="Perfil Profissional (Nome, CBO)" cols="12 6 5" getFormErrorMessage={() => null} />
           <DropdownFieldSeplag name="situacao" control={control} label="Situação" cols="12 6 3" options={situacaoOptions} optionLabel="label" optionValue="value" getFormErrorMessage={() => null} />
           <div className="prototype-category-clear col-12 md:col-6 lg:col-2"><BotaoLimparFiltroSeplag type="button" label="Limpar Filtro" icon="pi pi-refresh" onClick={() => reset({ termo: "", situacao: undefined })} /></div>
@@ -10350,7 +10350,7 @@ export function PrototiposCargoPage({
     >
       <div className="prototype-page-content prototype-page-content--white">
         <CardSeplag title="Cargos" cols="12" cardHeaderClassNames="prototype-carreira-card" headerNavigation={<BreadcrumbSeplag divided items={[{ label: "Cadastro" }, { label: "Cargo e Concurso" }, { label: "Cargo" }]} />}>
-          <div className="prototype-category-filters prototype-cargo-filters grid">
+          <div className="prototype-category-filters prototype-listagem-filtros-recuo prototype-cargo-filters grid">
             <TextFieldSeplag
               name="cargo"
               control={control}
@@ -11135,14 +11135,6 @@ export function PrototiposSigepRegimeJuridicoPage({
   const tipoVinculoParam = searchParams.get("tipoVinculo") ?? "";
   const [pagina, setPagina] = useState(0);
   const [regimeParaEncerrar, setRegimeParaEncerrar] = useState<RegimeJuridicoRow | null>(null);
-  const {
-    control: controlEncerramento,
-    handleSubmit: handleSubmitEncerramento,
-    reset: resetEncerramento,
-    formState: { errors: errorsEncerramento },
-  } = useForm<{ dataEncerramento: string; motivoEncerramento: string }>({
-    defaultValues: { dataEncerramento: "", motivoEncerramento: "" },
-  });
   const { control, reset, watch } = useForm<RegimeJuridicoFiltroForm>({
     defaultValues: {
       nome: "",
@@ -11150,6 +11142,17 @@ export function PrototiposSigepRegimeJuridicoPage({
     },
   });
   const filtros = watch();
+  const nomesRegimes: Record<number, string> = {
+    4: "Sem Vínculo Empregatício",
+    3: "Regime Misto (Comissionados)",
+    5: "Regime Especial (Contrato Temporário)",
+    1: "Estatutário Civil",
+    2: "Estatutário Militar",
+    6: "Militar Temporário",
+    7: "Outros",
+  };
+  const nomeNaGrid = (regime: RegimeJuridicoRow) => nomesRegimes[regime.id] ?? regime.nome;
+  const siglaDoRegime = (regime: RegimeJuridicoRow) => regime.nome.split(" ").map(parte => parte[0]).join("").slice(0, 10);
   const regimesFiltrados = regimesJuridicosMock.filter((regime) => {
     const tiposDoRegime = tiposVinculoTesteMock.filter((tipo) =>
       tipo.regimesJuridicos.some((nomeRegime) =>
@@ -11157,18 +11160,20 @@ export function PrototiposSigepRegimeJuridicoPage({
       ),
     );
     return (
-      (!filtros.nome?.trim() || `${regime.nome} ${regime.descricao}`.toLowerCase().includes(filtros.nome.trim().toLowerCase())) &&
+      (!filtros.nome?.trim() || `${nomeNaGrid(regime)} ${siglaDoRegime(regime)}`.toLowerCase().includes(filtros.nome.trim().toLowerCase())) &&
       (!filtros.situacao || regime.situacao === filtros.situacao) &&
       (!tipoVinculoParam || tiposDoRegime.some((tipo) => tipo.nome === tipoVinculoParam))
     );
   });
+  regimesFiltrados.sort((a, b) => a.id - b.id);
   const registrosPorPagina = 10;
   useEffect(() => setPagina(0), [filtros.nome, filtros.situacao]);
   const conteudoPagina = regimesFiltrados.slice(pagina * registrosPorPagina, (pagina + 1) * registrosPorPagina);
   const regimeResults = { ...createResults(conteudoPagina), pageActual: pagina, totalPages: Math.max(1, Math.ceil(regimesFiltrados.length / registrosPorPagina)), totalRecords: regimesFiltrados.length, size: registrosPorPagina, sizePage: registrosPorPagina };
   const regimeColumns: ColumnMetaSeplag<RegimeJuridicoRow>[] = [
-    { field: "nome", header: "Nome" },
-    { field: "descricao", header: "Observação" },
+    { field: "id", header: "Código" },
+    { header: "Sigla", body: siglaDoRegime },
+    { field: "nome", header: "Nome", body: nomeNaGrid },
     {
       header: "Situação",
       body: (row) => {
@@ -11178,37 +11183,15 @@ export function PrototiposSigepRegimeJuridicoPage({
     },
   ];
 
-  const abrirEncerramento = (regime: RegimeJuridicoRow) => {
-    resetEncerramento({
-      dataEncerramento: new Date().toLocaleDateString("pt-BR"),
-      motivoEncerramento: "",
-    });
-    setRegimeParaEncerrar(regime);
-  };
-
-  const fecharEncerramento = () => {
-    setRegimeParaEncerrar(null);
-    resetEncerramento({ dataEncerramento: "", motivoEncerramento: "" });
-  };
-
-  const confirmarEncerramento = handleSubmitEncerramento((values) => {
+  const confirmarEncerramento = (dataEncerramento: string, motivoEncerramento: string) => {
     if (!regimeParaEncerrar) return;
-    regimeParaEncerrar.dataEncerramento = values.dataEncerramento;
-    regimeParaEncerrar.motivoEncerramento = values.motivoEncerramento.trim();
+    regimeParaEncerrar.dataEncerramento = dataEncerramento;
+    regimeParaEncerrar.motivoEncerramento = motivoEncerramento;
     regimeParaEncerrar.situacao = possuiDependenciaAtiva("regime", regimeParaEncerrar.id)
       ? STATUS_OPERACIONAL_VIGENCIA.ENCERRADO
       : STATUS_OPERACIONAL_VIGENCIA.EXTINTO;
     atualizarExtincoesDerivadas();
-    fecharEncerramento();
-  });
-
-  const validarDataEncerramento = (value: string) => {
-    const naoFutura = validacaoDataNaoFuturaSeplag(
-      "A data de extinção deve ser a data atual ou uma data anterior",
-    )(value);
-    if (naoFutura !== true) return naoFutura;
-    const inicioIso = carreiraDataParaIso(regimeParaEncerrar?.dataAtivacao ?? "01/01/2026");
-    return carreiraDataParaIso(value) >= inicioIso || "A data de extinção não pode ser anterior à data de início";
+    setRegimeParaEncerrar(null);
   };
 
   return (
@@ -11224,7 +11207,7 @@ export function PrototiposSigepRegimeJuridicoPage({
           cardHeaderClassNames="prototype-carreira-card"
           headerNavigation={<BreadcrumbSeplag divided items={[{ label: "Cadastro" }, { label: "Cargo e Concurso" }, { label: "Regime Jurídico" }]} />}
         >
-          <div className="prototype-category-filters prototype-carreira-filters grid">
+          <div className="prototype-category-filters prototype-carreira-filters prototype-regime-listagem-filtros grid">
             {tipoVinculoParam ? (
               <div className="col-12 prototype-carreira-register-alert" role="status">
                 Exibindo regimes associados a <strong>{tipoVinculoParam}</strong>.
@@ -11233,7 +11216,7 @@ export function PrototiposSigepRegimeJuridicoPage({
             <TextFieldSeplag
               name="nome"
               control={control}
-              label="Regime Jurídico (Nome, Observação)"
+              label="Regime Jurídico (Nome, Sigla)"
               cols="12 6 5"
               getFormErrorMessage={() => null}
             />
@@ -11242,7 +11225,7 @@ export function PrototiposSigepRegimeJuridicoPage({
               control={control}
               label="Situação"
               cols="12 6 3"
-              options={regimeSituacaoOptions}
+              options={regimeSituacaoOptions.filter(opcao => ["ATIVO", "ENCERRADO", "EXTINTO"].includes(opcao.label)).sort((a, b) => a.label.localeCompare(b.label))}
               optionLabel="label"
               optionValue="value"
               getFormErrorMessage={() => null}
@@ -11263,7 +11246,7 @@ export function PrototiposSigepRegimeJuridicoPage({
             </div>
           </div>
 
-          <div className="prototype-category-table">
+          <div className="prototype-category-table prototype-regime-juridico-listagem-table">
             <TablePaginadoSeplag
               dataKey="id"
               data={regimeResults}
@@ -11274,14 +11257,8 @@ export function PrototiposSigepRegimeJuridicoPage({
               selectionMode={null}
               columns={regimeColumns}
               hasEventoAcao
-              handleAdicionar={() =>
-                navigate(`${routePrefix}/regime-juridico/novo`)
-              }
               handleView={(row) =>
                 navigate(`${routePrefix}/regime-juridico/${row.id}/visualizar`)
-              }
-              handleEdit={(row) =>
-                navigate(`${routePrefix}/regime-juridico/${row.id}/editar`)
               }
               renderBotoes={(row) => row.situacao === STATUS_OPERACIONAL_VIGENCIA.ATIVO ? (
                 <BotaoIconSeplag
@@ -11290,7 +11267,7 @@ export function PrototiposSigepRegimeJuridicoPage({
                   severity="danger"
                   tooltip="Extinguir"
                   aria-label={`Extinguir regime jurídico ${row.nome}`}
-                  onClick={() => abrirEncerramento(row)}
+                  onClick={() => setRegimeParaEncerrar(row)}
                 />
               ) : null}
               handleOnPageChange={(event) => setPagina(Math.floor((event.first ?? 0) / (event.rows ?? registrosPorPagina)))}
@@ -11298,42 +11275,14 @@ export function PrototiposSigepRegimeJuridicoPage({
           </div>
         </CardSeplag>
       </div>
-      <ModalSeplag
+      <PrototypeEncerramentoModal
         visible={Boolean(regimeParaEncerrar)}
-        titulo={`Extinguir regime jurídico${regimeParaEncerrar ? ` — ${regimeParaEncerrar.nome}` : ""}`}
-        fechar={fecharEncerramento}
-        labelFechar="Cancelar"
-        labelAcao="Extinguir"
-        iconAcao="pi pi-ban"
-        funcAcao={confirmarEncerramento}
-        tamanho="820px"
-      >
-        <div className="grid" style={{ paddingTop: "12px" }}>
-          <DateFieldSeplag
-            name="dataEncerramento"
-            control={controlEncerramento}
-            label="Data de extinção"
-            cols="12"
-            required
-            maxDate={new Date()}
-            customValidation={validarDataEncerramento}
-            getFormErrorMessage={(error) => error?.message}
-          />
-          <TextAreaFieldSeplag
-            name="motivoEncerramento"
-            control={controlEncerramento}
-            label="Motivo da extinção"
-            cols="12"
-            rows={4}
-            maxLength={500}
-            required
-            getFormErrorMessage={(error) => error?.message}
-          />
-          {errorsEncerramento.root?.message ? (
-            <small className="p-error col-12">{errorsEncerramento.root.message}</small>
-          ) : null}
-        </div>
-      </ModalSeplag>
+        entidade="regime jurídico"
+        nomeRegistro={regimeParaEncerrar?.nome ?? ""}
+        dataInicio={regimeParaEncerrar?.dataAtivacao}
+        fechar={() => setRegimeParaEncerrar(null)}
+        confirmar={confirmarEncerramento}
+      />
     </PrototypeSystemPage>
   );
 }
@@ -11485,7 +11434,7 @@ export function PrototiposSigepRegimeJuridicoNovoPage({
                 : "Informe os dados que identificam o regime jurídico e sua vigência inicial."}
             </p>
           </div>
-          {isVisualizacao ? <BotaoIconSeplag severity="warning" type="button" icon="pi pi-pencil" aria-label="Editar regime jurídico" tooltip="Editar" onClick={() => navigate(`${routePrefix}/regime-juridico/${id}/editar`)} /> : null}
+
         </header>
 
         <form className="prototype-carreira-register-form" onSubmit={handleSubmit(salvar)}>
