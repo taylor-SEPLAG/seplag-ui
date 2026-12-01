@@ -22087,3 +22087,19 @@
   width: 100%;
 }
 .grupo-eleitos-campos:disabled input[type="checkbox"] { cursor: default; }
+
+.prototype-tipo-vinculo-filters .prototype-category-clear .p-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 16px;
+}
+.prototype-tipo-vinculo-filters .prototype-category-clear .p-button .p-button-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.prototype-tipo-vinculo-filters .prototype-category-clear .p-button .p-button-icon {
+  margin: 0;
+}

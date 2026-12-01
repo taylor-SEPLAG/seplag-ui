@@ -12778,7 +12778,7 @@ export function PrototiposTipoVinculoTestePage({
             <div className="prototype-category-clear col-12 md:col-6 lg:col-2">
               <BotaoLimparFiltroSeplag
                 type="button"
-                label="Limpar"
+                label="Limpar filtro"
                 icon="pi pi-refresh"
                 onClick={() => {
                   reset({
@@ -12803,17 +12803,11 @@ export function PrototiposTipoVinculoTestePage({
               selectionMode={null}
               columns={tipoVinculoColumns}
               hasEventoAcao
-              handleAdicionar={() =>
-                navigate(`${routePrefix}/tipo-vinculo/novo`)
-              }
               handleView={(row) =>
                 navigate(`${routePrefix}/tipo-vinculo/${row.id}/visualizar`)
               }
-              handleEdit={(row) =>
-                navigate(`${routePrefix}/tipo-vinculo/${row.id}/editar`)
-              }
               renderBotoes={(row) => row.situacao === "ATIVO" ? (
-                <BotaoIconSeplag type="button" icon="pi pi-ban" severity="danger" tooltip="Extinguir" aria-label={`Extinguir tipo de vínculo ${row.nome}`} onClick={() => setTipoVinculoParaEncerrar(row)} />
+                <BotaoIconSeplag type="button" icon="pi pi-ban" severity="danger" tooltip="Inativar" aria-label={`Inativar tipo de vínculo ${row.nome}`} onClick={() => setTipoVinculoParaEncerrar(row)} />
               ) : null}
               handleOnPageChange={(evento) => setPaginaTipoVinculo(Math.floor(evento.first / evento.rows))}
             />
