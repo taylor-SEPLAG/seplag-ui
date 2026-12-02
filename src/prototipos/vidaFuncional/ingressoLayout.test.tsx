@@ -148,9 +148,30 @@ it('exibe edital e classificação no ingresso do contrato temporário', () => {
 
 it('exibe a data de fim do exercício apenas no contrato temporário', () => {
   const temporario=abrir('3','mariana-1','Ingresso no serviço público');
-  const campo=[...temporario.secoes[2].querySelectorAll('dl > div')].find(div=>div.querySelector('dt')?.textContent==='Data de fim do exercício');
+  const campo=[...temporario.secoes[2].querySelectorAll('dl > div')].find(div=>div.querySelector('dt')?.textContent==='Data fim do exercício');
   expect(campo?.querySelector('dd')?.textContent).toBe('01/03/2022');
   cleanup();
   const efetivo=abrir('1','ana-1','Ingresso no serviço público');
-  expect(within(efetivo.secoes[2]).queryByText('Data de fim do exercício')).toBeNull();
+  expect(within(efetivo.secoes[2]).queryByText('Data fim do exercício')).toBeNull();
+});
+
+it.each(['Residente Técnico','Estagiário'])('exibe Data fim do exercício no histórico de %s', tipo => {
+  const vinculo=vinculos.find(v=>v.tipo===tipo)!;
+  const evento=eventos.find(e=>e.vinculoId===vinculo.id && e.tipo==='Ingresso')!;
+  const {secoes}=abrir(vinculo.pessoaId,vinculo.id,evento.titulo);
+  const secao=secoes.find(s=>s.querySelector('h3')?.textContent==='Detalhes do Exercício')!;
+  expect(within(secao).getByText('Data fim do exercício')).toBeTruthy();
+  expect(within(secao).getByText('—')).toBeTruthy();
+});
+
+it('exibe o fim do exercício de Bolsista com a data registrada no vínculo', () => {
+  const vinculo=vinculos.find(v=>v.id==='ana-1')!;
+  const anterior={tipo:vinculo.tipo,fim:vinculo.fim};
+  vinculo.tipo='Bolsista';vinculo.fim='2027-12-31';
+  try {
+    const {secoes}=abrir(vinculo.pessoaId,vinculo.id,'Ingresso no serviço público');
+    const secao=secoes.find(s=>s.querySelector('h3')?.textContent==='Detalhes do Exercício')!;
+    expect(within(secao).getByText('Data fim do exercício')).toBeTruthy();
+    expect(within(secao).getByText('31/12/2027')).toBeTruthy();
+  } finally {Object.assign(vinculo,anterior);}
 });
