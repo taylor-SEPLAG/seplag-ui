@@ -44,7 +44,7 @@ export function EditarLancamentoModal({ registro, onClose, onSaved }: {
       onSaved();
     } catch { setErro("Não foi possível salvar a alteração. Tente novamente."); }
   }
-  return <Dialog visible header="Editar Lançamento" onHide={onClose} modal draggable={false}
+  return <Dialog visible header="Retificar Lançamento" onHide={onClose} modal draggable={false}
     className="gl-editar-modal" style={{ width: "720px", maxWidth: "calc(100vw - 24px)" }}>
     <form onSubmit={salvar}>
       <div className="gl-editar-body">
@@ -56,9 +56,9 @@ export function EditarLancamentoModal({ registro, onClose, onSaved }: {
           <div><dt>Período</dt><dd>{dataLicenca(registro.inicio)} a {dataLicenca(registro.fim)}</dd></div>
         </dl>
         <label className="gl-editar-label" htmlFor="gl-justificativa">Justificativa <span>*</span></label>
-        <textarea id="gl-justificativa" required autoFocus placeholder="Descreva o motivo da alteração..."
+        <textarea id="gl-justificativa" required autoFocus placeholder="Descreva detalhadamente o motivo da retificação"
           value={justificativa} onChange={(event) => setJustificativa(event.target.value)} />
-        <label className="gl-editar-label" htmlFor="gl-documento">Documento comprobatório <span>*</span></label>
+        <label className="gl-editar-label" htmlFor="gl-documento">Documento comprobatório da retificação <span>*</span></label>
         <div className="gl-editar-upload" onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => { event.preventDefault(); if (!lendo) void anexar(event.dataTransfer.files[0]); }}>
           <input ref={input} id="gl-documento" type="file" accept=".pdf,.doc,.docx" disabled={lendo}
@@ -71,7 +71,7 @@ export function EditarLancamentoModal({ registro, onClose, onSaved }: {
       </div>
       <footer className="gl-editar-footer">
         <BotaoFecharSeplag type="button" onClick={onClose} />
-        <BotaoSalvarSeplag type="submit" disabled={lendo} />
+        <BotaoSalvarSeplag type="submit" label="Salvar" disabled={lendo} />
       </footer>
     </form>
   </Dialog>;

@@ -58,7 +58,7 @@ function AcoesLicenca({ registro, onEditar, onHistorico }: { registro: RegistroL
         onHide={() => setAberto(false)}
         model={[
           {
-            label: "Editar",
+            label: "Retificar",
             icon: "pi pi-pencil",
             command: () => onEditar(registro),
           },
