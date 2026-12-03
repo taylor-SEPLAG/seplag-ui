@@ -174,6 +174,10 @@ export function regraDoVinculo(
     ...config.regrasPorVinculo?.[vinculo],
   };
 }
+/** Número da versão vigente da parametrização (v1 quando ainda não há publicações). */
+export function versaoAtualEvento(evento: EventoLicenca): number {
+  return Math.max(1, ...(evento.historico ?? []).map((p) => p.versao));
+}
 export interface FiltrosLicencas {
   codigo?: string;
   nome?: string;

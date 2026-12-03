@@ -194,6 +194,47 @@
 .gl-span-full {
   grid-column: 1/-1;
 }
+/* Exemplo: select com flag de versão (o <select> nativo fica oculto) */
+.gl-tipo-campo { display: flex; flex-direction: column; gap: 6px; }
+.gl-select-nativo-oculto {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+  clip: rect(0 0 0 0) !important; border: 0 !important; white-space: nowrap !important;
+}
+.gl-tipo-select { position: relative; }
+.gl-tipo-select-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 40px; padding: 6px 12px;
+  border: 1px solid #c8d7e6; border-radius: 4px; background: #fff;
+  font: inherit; color: #1f2d3d; text-align: left; cursor: pointer;
+}
+.gl-tipo-select-trigger:focus-visible { outline: 2px solid #1962ad; outline-offset: 1px; }
+.gl-tipo-select-placeholder { color: #6b7b8c; }
+.gl-tipo-select-lista {
+  position: absolute; z-index: 20; top: calc(100% + 2px); left: 0; right: 0;
+  max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
+  border: 1px solid #c8d7e6; border-radius: 4px; background: #fff;
+  box-shadow: 0 6px 18px rgba(15, 40, 70, 0.12);
+}
+.gl-tipo-select-lista button.gl-tipo-select-item {
+  width: 100%; padding: 8px 12px; border: 0; background: transparent;
+  font: inherit; color: #1f2d3d; text-align: left; cursor: pointer;
+}
+.gl-tipo-select-lista button.gl-tipo-select-item:hover:not(:disabled),
+.gl-tipo-select-lista li[aria-selected="true"] button { background: #edf6ff; }
+.gl-tipo-select-lista button.gl-tipo-select-item:disabled { color: #9aa8b6; cursor: not-allowed; }
+.gl-tipo-select .gl-tipo-select-item {
+  display: flex !important; align-items: center; justify-content: flex-start !important;
+  gap: 10px; text-align: left !important;
+}
+.gl-tipo-select .gl-tipo-select-item > span:first-child { text-align: left; }
+.gl-tipo-select-trigger > .gl-tipo-select-item { flex: 1; min-width: 0; }
+.gl-versao-flag {
+  flex: none; display: inline-block; padding: 2px 10px;
+  border: 1px solid #c6dfff; border-radius: 14px; background: #edf6ff;
+  color: #1962ad; font-size: 0.75rem; line-height: 1.35;
+}
+.gl-tipo-select-item:disabled .gl-versao-flag { opacity: 0.6; }
 .gl-horas {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
