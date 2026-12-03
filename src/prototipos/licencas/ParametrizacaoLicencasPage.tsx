@@ -266,7 +266,8 @@ export function ParametrizacaoLicencasPage() {
                                 <tr>
                                   {[
                                     "Versão",
-                                    "Data de vigência",
+                                    "Data Início",
+                                    "Data Fim",
                                     "Prazo máximo",
                                     "Vínculos autorizados",
                                     "Situação",
@@ -289,6 +290,12 @@ export function ParametrizacaoLicencasPage() {
                                         /^(\d{4})-(\d{2})-(\d{2})$/,
                                         "$3/$2/$1",
                                       ) || "Não informada"}
+                                    </td>
+                                    <td>
+                                      {v.dados.configuracao?.fimVigencia?.replace(
+                                        /^(\d{4})-(\d{2})-(\d{2})$/,
+                                        "$3/$2/$1",
+                                      ) || "Vigência aberta"}
                                     </td>
                                     <td>{rotuloDuracao(v.dados)}</td>
                                     <td>
