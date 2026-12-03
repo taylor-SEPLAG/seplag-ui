@@ -76,6 +76,8 @@ it('mostra o cadastro integrado com rastreabilidade no Controle de Certame', () 
   render(<MemoryRouter><CertamesListContent /></MemoryRouter>);
   expect(screen.getByText(/Origem: Gestão de Ingresso/)).toBeTruthy();
   expect(screen.getByText('Cadastro básico pendente de complementação')).toBeTruthy();
+  // Os detalhes (identificador, pendências) abrem no modal do botão Visualizar.
+  fireEvent.click(screen.getByRole('button',{name:'Visualizar cadastro básico'}));
   expect(screen.getByText('CERT-INGRESSO-1')).toBeTruthy();
 });
 

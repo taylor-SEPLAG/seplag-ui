@@ -524,3 +524,18 @@
 .prototype-certame-historico-doc-table{margin-top:.5rem}
 .prototype-certame-historico-doc-table th:last-child,
 .prototype-certame-historico-doc-table td:last-child{width:80px;text-align:right}
+
+/* Modal de detalhes do cadastro básico vindo da Gestão de Ingresso. */
+.prototype-certame-basico-detalhe {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+.prototype-certame-basico-detalhe dt {
+  font-weight: 600;
+  color: #55637a;
+}
+.prototype-certame-basico-detalhe dd {
+  margin: 0;
+}
