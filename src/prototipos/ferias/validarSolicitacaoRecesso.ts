@@ -1,3 +1,6 @@
+import { saldoRemanescenteValido } from "./regrasFerias";
+import { cabeEmPadraoParcelamento } from "./regrasAgendamento";
+
 export type TipoVinculoRecesso = "RESIDENTE" | "ESTAGIARIO";
 
 export interface SolicitacaoRecessoInput {
@@ -9,6 +12,9 @@ export interface SolicitacaoRecessoInput {
   quantidade_dias_solicitados: number;
   numero_parcela: number;
   saldo_dias_disponivel: number;
+  /** Dias das etapas anteriores do mesmo período (já agendadas + adicionadas antes desta). Usado
+   * no Estagiário para conferir se o conjunto cabe num padrão (1x30, 3x10, 2x15, 10+20/20+10). */
+  dias_parcelas_anteriores?: number[];
 }
 
 export interface ResultadoValidacaoRecesso {
@@ -27,6 +33,7 @@ export const CodigoErroRecesso = {
   PARCELAMENTO_MAXIMO_EXCEDIDO: "PARCELAMENTO_MAXIMO_EXCEDIDO",
   SALDO_INSUFICIENTE: "SALDO_INSUFICIENTE",
   LIMITE_CONTRATO_EXCEDIDO: "LIMITE_CONTRATO_EXCEDIDO",
+  COMBINACAO_NAO_PERMITIDA: "COMBINACAO_NAO_PERMITIDA",
 } as const;
 
 // --- Regras do Residente (Lei nº 15.400/2026, Decreto nº 704/2024 e IN 002/2024/SEPLAG) ---
@@ -37,11 +44,37 @@ const RESIDENTE_DIAS_MAX_PARCELA = 30;
 const RESIDENTE_PARCELAS_MAXIMAS = 3;
 
 // --- Regras do Estagiário (Lei nº 11.788/2008 e IN 007/2022/SEPLAG) ---
-const ESTAGIARIO_ANTECEDENCIA_MINIMA = 30;
+const ESTAGIARIO_MESES_CARENCIA = 6; // 6 meses ininterruptos de estágio
+export const ESTAGIARIO_ANTECEDENCIA_MINIMA = 15; // dias corridos
 const ESTAGIARIO_DIAS_MIN_PARCELA = 10;
 const ESTAGIARIO_DIAS_MAX_PARCELA = 30;
 const ESTAGIARIO_DIAS_SALDO_POR_MES = 2.5;
-const ESTAGIARIO_DIAS_POR_MES_CONTRATO = 30;
+const ESTAGIARIO_SALDO_MAXIMO_ANO = 30;
+
+/** Meses completos de estágio entre o início do contrato e a data de referência (calendário). */
+function mesesCompletos(inicioIso: string, referenciaIso: string): number {
+  let meses = 0;
+  while (adicionarMeses(inicioIso, meses + 1).getTime() <= paraData(referenciaIso).getTime()) meses += 1;
+  return meses;
+}
+
+/** Saldo proporcional exato do Estagiário: 2,5 dias por mês completo de estágio, até 30 dias por
+ * ano, sem arredondamento (ex.: 7 meses → 17,5 dias). */
+export function saldoProporcionalEstagiario(inicioContratoIso: string, referenciaIso: string): number {
+  if (!inicioContratoIso || !referenciaIso) return 0;
+  return Math.min(mesesCompletos(inicioContratoIso, referenciaIso) * ESTAGIARIO_DIAS_SALDO_POR_MES, ESTAGIARIO_SALDO_MAXIMO_ANO);
+}
+
+/** Durações que o Estagiário ainda pode escolher: 10/15/20/30 dias inteiros, dentro do saldo
+ * restante (pode ser fracionado) e cabendo num padrão com as etapas anteriores (até 3). */
+export function duracoesRecessoEstagiario(saldoRestante: number, diasAnteriores: readonly number[] = []): number[] {
+  return [30, 20, 15, 10].filter((d) => d <= saldoRestante && cabeEmPadraoParcelamento([...diasAnteriores, d]));
+}
+
+/** Exibe dias com decimal quando houver fração (17,5); inteiro sem casas (15). */
+export function formatarDiasRecesso(dias: number): string {
+  return dias.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+}
 
 // Blocos de parcela válidos para os dois vínculos — nenhum deles aceita valor contínuo;
 // o parcelamento precisa fechar em 10, 15, 20 ou 30 dias (ex.: 10+10+10, 15+15, 10+20).
@@ -175,17 +208,17 @@ function validarEstagiario(input: SolicitacaoRecessoInput): ResultadoValidacaoRe
     saldo_dias_disponivel,
   } = input;
 
-  const marcoCarencia = adicionarMeses(data_inicio_contrato, 6);
+  // 1. Carência: 6 meses ininterruptos de estágio.
+  const marcoCarencia = adicionarMeses(data_inicio_contrato, ESTAGIARIO_MESES_CARENCIA);
   if (paraData(data_inicio_recesso).getTime() < marcoCarencia.getTime()) {
     return falha(CodigoErroRecesso.CARENCIA_PERIODO_AQUISITIVO,
-      `O estagiário só pode usufruir recesso após 6 meses de contrato, a partir de ${marcoCarencia.toISOString().slice(0, 10)}.`);
+      `O estagiário só pode usufruir recesso após 6 meses ininterruptos de estágio, a partir de ${marcoCarencia.toISOString().slice(0, 10)}.`);
   }
-  // Saldo proporcional, liberado após o cumprimento da carência.
-  const diasDecorridos = diasEntre(data_inicio_contrato, data_inicio_recesso);
-  const mesesDecorridos = Math.floor(diasDecorridos / ESTAGIARIO_DIAS_POR_MES_CONTRATO);
-  const saldoProporcional = mesesDecorridos * ESTAGIARIO_DIAS_SALDO_POR_MES;
+  // Saldo proporcional exato (2,5 dias por mês completo, até 30 por ano), sem arredondamento.
+  const mesesDecorridos = mesesCompletos(data_inicio_contrato, data_inicio_recesso);
+  const saldoProporcional = saldoProporcionalEstagiario(data_inicio_contrato, data_inicio_recesso);
 
-  // 2. Antecedência mínima de 30 dias para qualquer parcela.
+  // 2. Antecedência mínima de 15 dias corridos para qualquer parcela.
   const antecedenciaInformada = diasEntre(data_solicitacao, data_inicio_recesso);
   if (antecedenciaInformada < ESTAGIARIO_ANTECEDENCIA_MINIMA) {
     return falha(
@@ -219,8 +252,21 @@ function validarEstagiario(input: SolicitacaoRecessoInput): ResultadoValidacaoRe
     return falha(
       CodigoErroRecesso.SALDO_INSUFICIENTE,
       `A quantidade solicitada (${quantidade_dias_solicitados} dias) excede o saldo disponível ` +
-      `(${saldoEfetivo} dias, calculado a partir de ${mesesDecorridos} mês(es) de contrato e do saldo ` +
-      `registrado de ${saldo_dias_disponivel} dias).`,
+      `(${formatarDiasRecesso(saldoEfetivo)} dias, calculado a partir de ${mesesDecorridos} mês(es) de estágio e do saldo ` +
+      `registrado de ${formatarDiasRecesso(saldo_dias_disponivel)} dias).`,
+    );
+  }
+
+  // 4b. Padrões de parcelamento (1x30, 3x10, 2x15, 10+20/20+10), até 3 etapas. A sobra do saldo
+  // não é conferida: pode ser qualquer valor, inclusive fracionado (ex.: 7,5 dias).
+  const diasConjunto = [...(input.dias_parcelas_anteriores ?? []), quantidade_dias_solicitados];
+  if (diasConjunto.length > 3) {
+    return falha(CodigoErroRecesso.PARCELAMENTO_MAXIMO_EXCEDIDO, "O recesso do estagiário é parcelável em no máximo 3 etapas.");
+  }
+  if (!cabeEmPadraoParcelamento(diasConjunto)) {
+    return falha(
+      CodigoErroRecesso.COMBINACAO_NAO_PERMITIDA,
+      `Combinação de etapas fora dos padrões permitidos (1x30, 3x10, 2x15, 10+20 ou 20+10): ${diasConjunto.join(" + ")} dias.`,
     );
   }
 
@@ -243,9 +289,17 @@ export function validarSolicitacaoRecesso(input: SolicitacaoRecessoInput): Resul
       'Selecione blocos de 10, 15 ou 20 dias, ou integral de 30 dias.',
     );
   }
-  if (input.saldo_dias_disponivel - input.quantidade_dias_solicitados === 5) {
-    return falha(CodigoErroRecesso.SALDO_INSUFICIENTE, 'O parcelamento não pode deixar saldo residual de 5 dias.');
+  const saldoRemanescente = input.saldo_dias_disponivel - input.quantidade_dias_solicitados;
+  if (input.tipo_vinculo === "RESIDENTE") {
+    // US302 RN007: o Residente usa a regra geral — saldo remanescente 0 ou de no mínimo 10 dias.
+    if (saldoRemanescente >= 0 && !saldoRemanescenteValido(saldoRemanescente)) {
+      return falha(
+        CodigoErroRecesso.SALDO_INSUFICIENTE,
+        `Deixaria saldo remanescente de ${saldoRemanescente} dias; o saldo restante deve ser 0 ou de no mínimo 10 dias.`,
+      );
+    }
   }
+  // Estagiário: a sobra do saldo não é conferida (pode ser qualquer valor, inclusive fracionado).
   if (input.tipo_vinculo === "RESIDENTE") return validarResidente(input);
   if (input.tipo_vinculo === "ESTAGIARIO") return validarEstagiario(input);
   return falha(

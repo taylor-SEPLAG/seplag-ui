@@ -7,7 +7,8 @@ import { prazosAgendamento } from "./regrasAgendamento";
 // renders com hooks fora de ordem (erro "useEffect changed size between renders") durante HMR.
 // v32: o prazo de validação da chefia dos mocks passou a seguir a RN017 (dia 09 do mês anterior ao
 // usufruto) — a nova chave descarta os registros salvos com os prazos antigos.
-export const STORAGE_KEY = "prototype-ferias-registros-v32";
+// v33: registros 41/42 (Coletiva RN004/RN007 — etapa já usufruída e sobreposição real com a escala).
+export const STORAGE_KEY = "prototype-ferias-registros-v33";
 
 function registroBase(parcial: Partial<FeriasRegistro> & Pick<FeriasRegistro, "id" | "servidorNome" | "matricula" | "cargo" | "tipoVinculo" | "parcelas" | "situacao">): FeriasRegistro {
   // RN017: férias aguardando validação têm como prazo da chefia o dia 09 do mês anterior ao início
@@ -529,6 +530,26 @@ export const registrosBase: FeriasRegistro[] = [
       { situacao: "EM ABERTO", acao: "lancamento", data: "20/10/2026, 09:00:00", responsavel: "Gestor", responsavelMatricula: "900017", responsavelVinculo: "Efetivo" },
     ],
   }),
+  // Coletiva RN007: professora SEDUC que já usufruiu 15 dias do direito de 45 no período — na
+  // escala só a etapa de janeiro (30 dias) continua disponível.
+  registroBase({
+    id: 41, servidorNome: "Tereza Campos Lima", matricula: "551177", cargo: "Professor da Educação Básica",
+    tipoVinculo: "Efetivo", origem: "SIGEP", situacao: "EM ABERTO", orgao: "SEDUC/MT",
+    setor: "Escola Estadual Antônio Ferreira",
+    periodoAquisitivoInicio: "2025-01-01", periodoAquisitivoFim: "2025-12-31",
+    parcelas: [{ id: 1, inicio: "2026-04-06", fim: "2026-04-20", dias: 15 }],
+    responsavelLancamento: "Secretaria Escolar — E.E. Antônio Ferreira", lancadoEm: "2026-02-20 10:00",
+  }),
+  // Coletiva RN004: professor SEDUC com férias individuais já gravadas dentro da janela de janeiro
+  // da escala — sobreposição real (não só o indicador do mock) bloqueia a inclusão.
+  registroBase({
+    id: 42, servidorNome: "Otávio Prado Lins", matricula: "551189", cargo: "Professor",
+    tipoVinculo: "Efetivo", origem: "SIGEP", situacao: "EM ABERTO", orgao: "SEDUC/MT",
+    setor: "Escola Estadual Antônio Ferreira",
+    periodoAquisitivoInicio: "2024-01-01", periodoAquisitivoFim: "2024-12-31",
+    parcelas: [{ id: 1, inicio: "2027-01-11", fim: "2027-01-25", dias: 15 }],
+    responsavelLancamento: "Secretaria Escolar — E.E. Antônio Ferreira", lancadoEm: "2026-10-15 10:00",
+  }),
 ];
 
 /** Remove entradas com `id` repetido, mantendo a última ocorrência — defende contra
@@ -545,7 +566,9 @@ export function carregarRegistros(): FeriasRegistro[] {
     const salvos = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as FeriasRegistro[] | null;
     return semIdsDuplicados((salvos ?? registrosBase).map(registro => {
       const hoje = new Date().toLocaleDateString("sv-SE", {timeZone:"America/Cuiaba"});
-      if (registro.situacao === "AGUARDANDO VALIDAÇÃO" && registro.dataLimiteValidacaoChefia && hoje > registro.dataLimiteValidacaoChefia) return {...registro, situacao:"PRAZO EXPIRADO" as const};
+      // Alteração do Portal com agendamento anterior guardado (RN014): quem decide é o verificador da
+      // tela, que restaura o agendamento aprovado em vez de expirar o registro.
+      if (registro.situacao === "AGUARDANDO VALIDAÇÃO" && !registro.agendamentoAnterior && registro.dataLimiteValidacaoChefia && hoje > registro.dataLimiteValidacaoChefia) return {...registro, situacao:"PRAZO EXPIRADO" as const};
       const original = registrosBase.find(base => base.id === registro.id && base.matricula === registro.matricula && base.servidorNome === registro.servidorNome);
       return !registro.numeroVinculo && original?.numeroVinculo
         ? { ...registro, numeroVinculo: original.numeroVinculo }

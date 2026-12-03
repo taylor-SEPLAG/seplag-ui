@@ -1951,6 +1951,8 @@ function App() {
       <Route path="/prototipos/sigep/parametrizacao-licencas/:id/visualizar" element={<ParametrizacaoLicencasFormPage visualizar />} />
       <Route path="/prototipos/sigep/parametrizacao-licencas/:id/clonar" element={<ParametrizacaoLicencasFormPage clonar />} />
       <Route path="/prototipos/sigep/ferias" element={<PrototiposFeriasPage />} />
+      {/* Fora de /ferias: o menu marca por prefixo e acenderia também "Concessão de Férias". */}
+      <Route path="/prototipos/sigep/aprovacoes-ferias" element={<PrototiposFeriasPage pagina="aprovacoes" />} />
       <Route path="/prototipos/sigep/ferias/nova/individual" element={<FeriasIndividualPage />} />
       <Route path="/prototipos/sigep/ferias/nova/coletiva" element={<FeriasColetivaPage />} />
       <Route path="/prototipos/sigep/ferias/nova/lote" element={<FeriasLotePage />} />
