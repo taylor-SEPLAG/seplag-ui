@@ -7,6 +7,7 @@ import { certamesListBlockSpecifications, certamesListBusinessItems, certamesLis
 import { ORGAOS_CERTAME, SITUACOES_CERTAME, TIPOS_CERTAME } from "./dominios";
 import type { Certame, SituacaoCertame, TipoCertame } from "./types";
 import { lerRascunhosCertame, limparRascunhoCertame, type RascunhoCertame } from "./rascunhoCertameStore";
+import type { CertameBasicoIngresso } from "./certameBasicoIngresso";
 import { HistoricoSituacoesCertameModal } from "./HistoricoSituacoesCertameModal";
 import { RegistrarSituacaoCertameModal } from "./RegistrarSituacaoCertameModal";
 import { podeEditarCertame } from "./validations";
@@ -61,6 +62,7 @@ export function CertamesListContent() {
  const [certameHistoricoId, setCertameHistoricoId] = useState<string | null>(null);
  const [certameRegistrarSituacaoId, setCertameRegistrarSituacaoId] = useState<string | null>(null);
  const [acoesMenuAbertoId, setAcoesMenuAbertoId] = useState<string | null>(null);
+ const [basicoDetalheId, setBasicoDetalheId] = useState<string | null>(null);
  // "Adicionar" abre um modal para escolher o tipo (Concurso Público/PSS) antes de ir pro formulário
  // — a tela de seleção deixa de aparecer inline dentro do form nesse fluxo (continua existindo lá
  // como retaguarda para quem chega direto em /certames/novo sem passar por este modal).
@@ -103,9 +105,17 @@ export function CertamesListContent() {
  const listaBasicos=basicos.filter(b => (!orgaoFiltro || b.setor===orgaoFiltro) && (!exercicioFiltro || String(b.anoConcurso)===exercicioFiltro)
    && (!nomeEditalFiltro || b.nomeEdital===nomeEditalFiltro) && (!tipoFiltro || b.tipoCertame===tipoFiltro) && (!situacaoFiltro || b.situacaoAtual===situacaoFiltro));
 
- const totalPaginas = Math.max(1, Math.ceil(lista.length / itensPorPagina));
+ // Cadastros básicos (pendentes de complementação) vêm primeiro e entram na mesma paginação dos
+ // certames oficiais — antes ficavam fora dela e se repetiam em todas as páginas.
+ type LinhaCertame = { tipo:"basico"; item:CertameBasicoIngresso } | { tipo:"oficial"; item:Certame };
+ const linhas:LinhaCertame[] = [
+  ...listaBasicos.map((item) => ({ tipo:"basico" as const, item })),
+  ...lista.map((item) => ({ tipo:"oficial" as const, item })),
+ ];
+ const totalPaginas = Math.max(1, Math.ceil(linhas.length / itensPorPagina));
  const paginaAtual = Math.min(pagina, totalPaginas);
- const listaPaginada = lista.slice((paginaAtual - 1) * itensPorPagina, paginaAtual * itensPorPagina);
+ const linhasPaginadas = linhas.slice((paginaAtual - 1) * itensPorPagina, paginaAtual * itensPorPagina);
+ const basicoDetalhe = basicos.find((item) => item.id === basicoDetalheId) ?? null;
 
  const limparFiltros = () => {
   setOrgaoFiltro(""); setExercicioFiltro(""); setNomeEditalFiltro(""); setTipoFiltro(""); setSituacaoFiltro("");
@@ -186,17 +196,6 @@ export function CertamesListContent() {
         </tr>
        </thead>
        <tbody>
-        {listaBasicos.map(b => <tr key={b.id}>
-          <td>Complementação pendente</td><td>{b.anoConcurso}</td><td>{b.nomeEdital}<small style={{display:'block'}}>Origem: Gestão de Ingresso · {b.numeroEditalOrgao}</small></td>
-          <td>{b.setor}</td><td>{tipoLabel[b.tipoCertame]}</td><td><BadgeSeplag label={situacaoLabel[b.situacaoAtual]} color="#147441" bg="#e2f5e8" size="sm" /><small style={{display:'block'}}>Cadastro básico pendente de complementação</small></td>
-          <td><details><summary>Ver detalhes</summary><dl>
-            <dt>Identificador</dt><dd>{b.id}</dd><dt>Edital de origem</dt><dd>{b.gestaoIngressoId}</dd>
-            <dt>Vagas imediatas</dt><dd>{b.vagasTotaisEdital ?? 'Não informado'}</dd><dt>Cadastro de reserva</dt><dd>{b.cadastroReservaEdital ?? 0}</dd>
-            <dt>Criado em</dt><dd>{new Date(b.criadoEm).toLocaleString('pt-BR',{timeZone:'America/Cuiaba'})}</dd>
-            <dt>Cargos/Funções conhecidos</dt><dd>{b.cargosConhecidos.map(c => [c.cargo,c.orgao,c.polo,c.tipoVaga].filter(Boolean).join(' · ')).join('; ') || 'Não informados'}</dd>
-            <dt>Pendências</dt><dd>{b.camposPendentes.join('; ')}</dd>
-          </dl></details></td>
-        </tr>)}
         {rascunhos.map((rascunho) => <tr key={rascunho.id} className="prototype-certames-rascunho-linha">
          <td>{rascunho.valores.numeroConcurso || "-"}</td>
          <td>{rascunho.valores.anoConcurso || "-"}</td>
@@ -219,9 +218,36 @@ export function CertamesListContent() {
           </div>
          </td>
         </tr>)}
-        {rascunhos.length === 0 && listaPaginada.length === 0 && listaBasicos.length === 0
+        {rascunhos.length === 0 && linhasPaginadas.length === 0
          ? <tr><td colSpan={7} className="prototype-empty-table-cell">Nenhum certame encontrado para os filtros informados.</td></tr>
-         : listaPaginada.map((row:Certame) => {
+         : linhasPaginadas.map((linha) => {
+          if (linha.tipo === "basico") {
+           const b = linha.item;
+           const estilo = situacaoEstilo[b.situacaoAtual] ?? situacaoEstilo.HOMOLOGADO;
+           return (
+            <tr key={b.id}>
+             {/* O número do certame só existe depois da complementação do cadastro. */}
+             <td>—</td>
+             <td>{b.anoConcurso}</td>
+             <td>{b.nomeEdital}<small style={{ display:"block" }}>Origem: Gestão de Ingresso · {b.numeroEditalOrgao}</small></td>
+             <td>{b.setor}</td>
+             <td>{tipoLabel[b.tipoCertame]}</td>
+             <td><BadgeSeplag label={situacaoLabel[b.situacaoAtual]} color={estilo.color} bg={estilo.bg} border="transparent" size="sm" /><small style={{ display:"block" }}>Cadastro básico pendente de complementação</small></td>
+             <td>
+              <div className="prototype-ingresso-candidato-actions">
+               <div className="prototype-ingresso-actions-dropdown">
+                <div className="prototype-ingresso-actions-trigger" role="group" aria-label="Ações do cadastro básico">
+                 <button type="button" className="prototype-ingresso-actions-eye" title="Visualizar" aria-label="Visualizar cadastro básico" onClick={() => setBasicoDetalheId(b.id)}>
+                  <i className="pi pi-eye" aria-hidden="true" />
+                 </button>
+                </div>
+               </div>
+              </div>
+             </td>
+            </tr>
+           );
+          }
+          const row = linha.item;
           const menuId = row.id;
           return (
            <tr key={row.id}>
@@ -279,6 +305,26 @@ export function CertamesListContent() {
   </div>
   {certameHistoricoId && <HistoricoSituacoesCertameModal certameId={certameHistoricoId} onClose={() => setCertameHistoricoId(null)} />}
   {certameRegistrarSituacaoId && <RegistrarSituacaoCertameModal certameId={certameRegistrarSituacaoId} onClose={() => setCertameRegistrarSituacaoId(null)} />}
+  <ModalSeplag
+   visible={basicoDetalhe !== null}
+   titulo="Cadastro básico — pendente de complementação"
+   fechar={() => setBasicoDetalheId(null)}
+   tamanho="640px"
+   closeOnEscape
+   customFooter={<BotaoVoltarSeplag type="button" onClick={() => setBasicoDetalheId(null)} />}
+  >
+   {basicoDetalhe && <div className="col-12">
+    <dl className="prototype-certame-basico-detalhe">
+     <dt>Identificador</dt><dd>{basicoDetalhe.id}</dd>
+     <dt>Edital de origem</dt><dd>{basicoDetalhe.numeroEditalOrgao} (Gestão de Ingresso nº {basicoDetalhe.gestaoIngressoId})</dd>
+     <dt>Vagas imediatas</dt><dd>{basicoDetalhe.vagasTotaisEdital ?? "Não informado"}</dd>
+     <dt>Cadastro de reserva</dt><dd>{basicoDetalhe.cadastroReservaEdital ?? 0}</dd>
+     <dt>Criado em</dt><dd>{new Date(basicoDetalhe.criadoEm).toLocaleString("pt-BR", { timeZone:"America/Cuiaba" })}</dd>
+     <dt>Cargos/Funções conhecidos</dt><dd>{basicoDetalhe.cargosConhecidos.map((c) => [c.cargo, c.orgao, c.polo, c.tipoVaga].filter(Boolean).join(" · ")).join("; ") || "Não informados"}</dd>
+     <dt>Pendências</dt><dd>{basicoDetalhe.camposPendentes.join("; ") || "Nenhuma"}</dd>
+    </dl>
+   </div>}
+  </ModalSeplag>
   <ModalSeplag
    visible={modalTipoAberto}
    titulo="Novo Certame"

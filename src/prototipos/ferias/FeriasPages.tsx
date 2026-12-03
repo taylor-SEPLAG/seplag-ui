@@ -11,13 +11,13 @@ import { Dropdown } from "primereact/dropdown";
 import { DropdownFieldSeplag, DateFieldSeplag } from "../../componentes/Fields";
 import { RotuloSeplag } from "../../componentes/Rotulo";
 import { PrototypeSystemPage, menuGestaoPessoas } from "../PrototiposPage";
-import { validarSolicitacaoRecesso } from "./validarSolicitacaoRecesso";
+import { ESTAGIARIO_ANTECEDENCIA_MINIMA, duracoesRecessoEstagiario, formatarDiasRecesso, saldoProporcionalEstagiario, validarSolicitacaoRecesso } from "./validarSolicitacaoRecesso";
 import { STORAGE_KEY, registrosBase, carregarRegistros } from "./feriasMockDados";
 import "./ferias.css";
 // Reaproveita o layout da linha do tempo do "Histórico de Lançamento" da Gestão de Licenças
 // (classes gl-historico-*) no modal de Histórico de Férias.
 import "../gestaoLicencas/gestaoLicencas.css";
-import { duracoesPermitidas, prazoFechamentoFolha, selecionarPeriodoMaisAntigo, type PeriodoComSaldo } from './regrasFerias';
+import { duracoesPermitidas, duracoesPermitidasLote, prazoFechamentoFolha, saldoRemanescenteValido, seguePadraoCalendario, selecionarPeriodoMaisAntigo, type PeriodoComSaldo } from './regrasFerias';
 import { AnexoFerias, CartaoDocumentoFerias, type DocumentoFerias } from './DocumentoFerias';
 import { AprovacoesFerias } from "./AprovacoesFerias";
 import {
@@ -29,7 +29,10 @@ import {
   saldoRestanteParaReabertura,
 } from "./regrasReabertura";
 import {
+  cabeEmPadraoParcelamento,
   validarPrazoRegistroFerias,
+  validarPadraoParcelamento,
+  intervaloEntreParcelasValido,
   prazosAgendamento,
   validarPeriodoAquisitivoCompletado,
   calcularAlertaConcessivo,
@@ -230,6 +233,10 @@ export interface FeriasRegistro {
    * novo calendário do motor (dias usufruídos nas datas originais + restantes deslocados); as
    * demais parcelas inalteradas. Calculado na efetivação e aplicado pelo retorno automático. */
   parcelasAposRetorno?: ParcelaFerias[];
+  /** RN014: agendamento aprovado antes de uma alteração do Portal do Servidor que voltou para
+   * "Aguardando Validação". Se a alteração for reprovada ou expirar, ele é restaurado (situação
+   * "Agendada", sem perda de saldo); se for validada, é descartado. */
+  agendamentoAnterior?: { parcelas: ParcelaFerias[]; dataLimiteValidacaoChefia?: string };
   /** Eventos de folha (em dias, por competência) calculados pelo motor na efetivação da suspensão. */
   impactoFolha?: EventoFolhaSuspensao[];
   /** RN-FOL-07/08: impacto funcional pendente de uma suspensão Art. 17 / cancelamento. O módulo
@@ -279,6 +286,23 @@ interface ProfessorLote {
   vinculoEncerrado?: boolean;
   feriasConcomitante?: boolean;
   saldoConfirmado?: boolean;
+}
+
+/** RN001 (Coletiva): nomenclatura do cargo de professor em cada órgão. A Coletiva lista só quem
+ * tem um destes cargos; o Agendamento em Lote, o contrário. As denominações além de "Professor"
+ * estão [A CONFIRMAR] com cada órgão. */
+const CARGOS_PROFESSOR_POR_ORGAO: Record<ProfessorLote["orgao"], readonly string[]> = {
+  SEDUC: ["Professor", "Professor da Educação Básica"],
+  UNEMAT: ["Professor", "Professor de Educação Superior", "Docente"],
+  SECITEC: ["Professor", "Professor de Educação Profissional e Tecnológica"],
+};
+
+const normalizarCargo = (cargo: string) =>
+  cargo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt-BR");
+
+function ehCargoProfessorDoOrgao(cargo: string, orgao: ProfessorLote["orgao"]): boolean {
+  const alvo = normalizarCargo(cargo);
+  return CARGOS_PROFESSOR_POR_ORGAO[orgao].some((nome) => normalizarCargo(nome) === alvo);
 }
 
 type PerfilLote = "SECRETARIO_SEDUC" | "GESTAO_UNEMAT" | "GESTAO_SECITEC";
@@ -346,8 +370,7 @@ const SERVIDORES_MOCK: ServidorMock[] = [
   { matricula: "420033", nome: "Patrícia Helena Guimarães", orgao: "SEPLAG/MT", setor: "COORD. PLANEJ. E PROJETOS DE TI", cargo: "Técnica em Contratos", tipoVinculo: "Contrato Temporário", cargoGestao: false, periodoAquisitivoInicio: "2025-11-01", periodoAquisitivoFim: "2026-10-31", saldoDisponivel: 20 },
 ];
 
-function periodoDisponivelServidor(servidor: ServidorMock) {
-  const registros = carregarRegistros();
+function periodoDisponivelServidor(servidor: ServidorMock, registros: FeriasRegistro[] = carregarRegistros()) {
   const periodos = servidor.periodos ?? [{ inicio: servidor.periodoAquisitivoInicio, fim: servidor.periodoAquisitivoFim, saldo: servidor.saldoDisponivel }];
   return selecionarPeriodoMaisAntigo(periodos.map(periodo => ({...periodo,
     saldo: Math.max(0, periodo.saldo - registros.filter(r => r.matricula === servidor.matricula && r.tipoVinculo === servidor.tipoVinculo && r.orgao === servidor.orgao && r.periodoAquisitivoInicio === periodo.inicio && !['REPROVADO','PRAZO EXPIRADO','SUSPENSO'].includes(r.situacao)).reduce((total,r) => total + diasSolicitados(r),0))
@@ -504,6 +527,11 @@ const professoresLoteBase: ProfessorLote[] = [
   { id: 15, orgao: "SEDUC", nome: "Marcos Vieira Souza", matricula: "551141", cargo: "Professor", vinculo: "Efetivo", lotacaoNome: "Escola Estadual Antônio Ferreira", situacaoLotacao: "Em escola", saldo: 45, cargoGestao: false, ltsConcomitante: false, afastamentoConcomitante: "Licença para acompanhamento de familiar" },
   { id: 16, orgao: "SEDUC", nome: "Paulo Henrique Alves", matricula: "551155", cargo: "Professor", vinculo: "Efetivo", lotacaoNome: "Escola Estadual Antônio Ferreira", situacaoLotacao: "Em escola", saldo: 45, cargoGestao: false, ltsConcomitante: false, vinculoEncerrado: true },
   { id: 17, orgao: "SEDUC", nome: "Sônia Maria Ribeiro", matricula: "551163", cargo: "Professor", vinculo: "Efetivo", lotacaoNome: "Escola Estadual Antônio Ferreira", situacaoLotacao: "Em escola", saldo: 45, cargoGestao: false, ltsConcomitante: false, feriasConcomitante: true },
+  // RN001: nomenclatura do órgão ("Professor da Educação Básica") também entra na Coletiva.
+  // RN007: já usufruiu 15 dias no período (registro 41) — só a etapa de janeiro fica disponível.
+  { id: 18, orgao: "SEDUC", nome: "Tereza Campos Lima", matricula: "551177", cargo: "Professor da Educação Básica", vinculo: "Efetivo", lotacaoNome: "Escola Estadual Antônio Ferreira", situacaoLotacao: "Em escola", saldo: 45, cargoGestao: false, ltsConcomitante: false },
+  // RN004: férias já gravadas dentro da janela de janeiro da escala (registro 42).
+  { id: 19, orgao: "SEDUC", nome: "Otávio Prado Lins", matricula: "551189", cargo: "Professor", vinculo: "Efetivo", lotacaoNome: "Escola Estadual Antônio Ferreira", situacaoLotacao: "Em escola", saldo: 45, cargoGestao: false, ltsConcomitante: false },
 ];
 
 const lotacoesProfessores = [
@@ -630,6 +658,23 @@ function conflitoFeriasServidor(matricula: string, inicio: string, fim: string, 
       registro.id !== ignorarRegistroId &&
       intervalosOcupados(registro).some((periodo) => periodo.inicio <= fim && inicio <= periodo.fim),
   ) ?? null;
+}
+
+/** RN004 (Coletiva): primeiro intervalo de férias/recesso já gravado para a matrícula que cruza
+ * alguma janela da escala (julho/janeiro do Ano da escala). null = sem sobreposição. */
+function sobreposicaoEscalaColetiva(
+  registros: FeriasRegistro[],
+  matricula: string,
+  janelas: Array<{ inicio: string; fim: string }>,
+): { inicio: string; fim: string } | null {
+  for (const registro of registros) {
+    if (registro.matricula !== matricula) continue;
+    const intervalo = intervalosOcupados(registro).find((periodo) =>
+      janelas.some((janela) => janela.inicio && janela.fim && periodo.inicio <= janela.fim && janela.inicio <= periodo.fim),
+    );
+    if (intervalo) return intervalo;
+  }
+  return null;
 }
 
 /** RN-FOL-08: localiza um registro do servidor que ficou SUSPENSO por superior interesse
@@ -814,17 +859,18 @@ function calcularCarencia(inicio: string) {
   };
 }
 
-/** Decreto 656/2020: entre uma parcela e a próxima, o intervalo de folga só
- * pode ser zero (parcela seguinte começa no dia imediatamente após o fim da
- * anterior) ou 10 dias corridos — nenhum valor intermediário. */
+/** RN005 (Decreto 656/2020, art. 5º, §§ 1º e 2º): entre uma parcela e a próxima do mesmo período
+ * aquisitivo, o intervalo é de 0 dia (a seguinte começa no dia imediatamente após o fim da
+ * anterior) ou de, no mínimo, 10 dias corridos. As parcelas validadas aqui são as de um mesmo
+ * registro (mesmo período aquisitivo); períodos distintos não têm restrição de intervalo. */
 function validarIntervaloParcelas(parcelas: ParcelaFerias[]): string {
   const ordenadas = [...parcelas].filter((parcela) => parcela.inicio && parcela.fim).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
   for (let i = 1; i < ordenadas.length; i++) {
     const anterior = ordenadas[i - 1];
     const atual = ordenadas[i];
     const gap = diasEntre(anterior.fim, atual.inicio) - 1;
-    if (gap !== 0 && gap !== 10) {
-      return `Intervalo entre parcelas inválido (${formatarDataBr(anterior.fim)} → ${formatarDataBr(atual.inicio)}): só é permitido intervalo de 0 ou 10 dias corridos entre uma parcela e a próxima.`;
+    if (!intervaloEntreParcelasValido(gap)) {
+      return `Intervalo entre parcelas inválido (${formatarDataBr(anterior.fim)} → ${formatarDataBr(atual.inicio)}): o intervalo entre uma parcela e a próxima deve ser de 0 dia ou de, no mínimo, 10 dias corridos.`;
     }
   }
   return "";
@@ -883,6 +929,7 @@ function rotuloAcaoHistorico(acao: string, situacao: SituacaoFerias): string {
     quitacao: "Quitação automática",
     remanejamento: "Remanejamento de datas",
     edicao: "Alteração da solicitação",
+    restauracao_agendamento: "Agendamento anterior restaurado",
   };
   return rotulos[acao] ?? rotuloSituacao(situacao);
 }
@@ -903,6 +950,7 @@ function estiloAcaoHistorico(acao: string): { icone: string; tom: string } {
     quitacao: { icone: "pi-check-square", tom: "azul" },
     remanejamento: { icone: "pi-arrow-right-arrow-left", tom: "azul" },
     edicao: { icone: "pi-pencil", tom: "neutro" },
+    restauracao_agendamento: { icone: "pi-history", tom: "azul" },
   };
   return mapa[acao] ?? { icone: "pi-circle", tom: "neutro" };
 }
@@ -1180,11 +1228,14 @@ function carregarPerfil(): PerfilAcesso {
   return "RH / Gestão de Pessoas";
 }
 
-export function PrototiposFeriasPage() {
+/** `pagina="aprovacoes"`: tela própria "Aprovações de Férias" (item do menu lateral), sem as abas
+ * da Gestão. Reaproveita o mesmo estado e os mesmos modais de validação/rejeição. */
+export function PrototiposFeriasPage({ pagina = "gestao" }: Readonly<{ pagina?: "gestao" | "aprovacoes" }> = {}) {
   const navigate = useNavigate();
+  const ehPaginaAprovacoes = pagina === "aprovacoes";
   const [registros, setRegistros] = useState<FeriasRegistro[]>(carregarRegistros);
   const [perfil, setPerfil] = useState<PerfilAcesso>(carregarPerfil);
-  const [aba, setAba] = useState<AbaFerias>("gestao");
+  const [aba, setAba] = useState<AbaFerias>(ehPaginaAprovacoes ? "aprovacoes" : "gestao");
   const [filtroOrgao, setFiltroOrgao] = useState("");
   const [filtroSetor, setFiltroSetor] = useState("");
   const [filtroVinculo, setFiltroVinculo] = useState('');
@@ -1211,6 +1262,8 @@ export function PrototiposFeriasPage() {
     const verificar = () => setRegistros(atuais => {
       if (!atuais.some(r => prazoValidacaoExpirado(r) || elegivelParaQuitacaoAutomatica(r) || elegivelParaRetornoSuspensao(r))) return atuais;
       const proximos = atuais.map(r => {
+        // RN014: alteração do Portal sem validação no prazo → volta o agendamento aprovado antes.
+        if (prazoValidacaoExpirado(r) && r.agendamentoAnterior) return restaurarAgendamentoAnterior(r, "expiracao");
         if (prazoValidacaoExpirado(r)) return {...r, situacao:'PRAZO EXPIRADO' as const, historico: comHistorico(r, { situacao: 'PRAZO EXPIRADO', acao: 'expiracao', responsavel: 'Sistema (verificador automático)', justificativa: justificativaExpiracao(r.dataLimiteValidacaoChefia) })};
         // RN023: chegou a data de retorno da suspensão — o registro volta para "Agendada" e só a
         // parcela suspensa recebe o novo calendário do motor (dias usufruídos nas datas originais,
@@ -1242,11 +1295,6 @@ export function PrototiposFeriasPage() {
     localStorage.setItem(PERFIL_STORAGE_KEY, proximo);
     setMenuAbertoId(null);
   };
-
-  const registrosPendentesAprovacao = useMemo(
-    () => registros.filter((registro) => registro.situacao === "AGUARDANDO VALIDAÇÃO" || perfilPodeDecidir(registro.suspensaoPendente?.processo, perfil)),
-    [registros, perfil],
-  );
 
   const orgaosDisponiveis = useMemo(
     () => Array.from(new Set(registros.map((registro) => registro.orgao))).sort(),
@@ -1411,12 +1459,23 @@ export function PrototiposFeriasPage() {
       }
 
       if ((acao === 'validar' || acao === 'rejeitar') && registro.situacao !== 'AGUARDANDO VALIDAÇÃO') return registro;
+      // RN014: reprovar uma alteração do Portal restaura o agendamento aprovado anteriormente.
+      if (acao === "rejeitar" && registro.agendamentoAnterior) {
+        const atorRejeicao = atorHistorico(perfil);
+        return {
+          ...restaurarAgendamentoAnterior(registro, "rejeitar", { rotulo: atorRejeicao.rotulo, matricula: atorRejeicao.matricula, vinculo: atorRejeicao.vinculo }, justificativa),
+          avaliadoPor: atorRejeicao.rotulo,
+          avaliadoEm: new Date().toLocaleString("pt-BR"),
+          justificativaAvaliacao: justificativa?.trim() || "",
+          resultadoAvaliacao: "Rejeitada" as const,
+        };
+      }
       // RN013 (US50): o bloqueio do auxílio-transporte e a integração com o SIGPAS só se
       // efetivam quando a chefia valida o recesso do residente técnico — não no lançamento.
       const efetivaBeneficiosRecesso =
         acao === "validar" &&
         registro.tipo === "Recesso" &&
-        registro.tipoVinculo === "Residente Técnico";
+        (registro.tipoVinculo === "Residente Técnico" || registro.tipoVinculo === "Estagiário");
       // Registra quem avaliou (validou ou rejeitou) a solicitação, para exibir no "Visualizar".
       const marcaAvaliacao = acao === "validar" || acao === "rejeitar";
       // RN reabertura 3.1: a reabertura entra num novo ciclo de validação — o prazo de aprovação
@@ -1487,6 +1546,8 @@ export function PrototiposFeriasPage() {
               }
             : {}),
         }),
+        // RN014: alteração validada — o agendamento anterior guardado deixa de ser necessário.
+        ...(acao === "validar" ? { agendamentoAnterior: undefined } : {}),
         ...(ehReaberturaAcao ? { dataLimiteValidacaoChefia: calcularPrazoValidacaoChefia(inicioMaisAntigoParcelas(novasParcelas ?? registro.parcelas)) } : {}),
         ...(efetivaBeneficiosRecesso ? { auxilioTransporteEfetivado: true, sigpasIntegrado: true } : {}),
         ...(ehSuspensao
@@ -1573,7 +1634,7 @@ export function PrototiposFeriasPage() {
     <PrototypeSystemPage nomeSistema="GESTÃO DE PESSOAS" ambienteSistema="Teste" menuItems={menuGestaoPessoas}>
       <div className="prototype-page-content prototype-page-content--white prototype-ferias-content">
         <CardSeplag
-          title="Gestão de Férias"
+          title={ehPaginaAprovacoes ? "Aprovações de Férias" : "Gestão de Férias"}
           cols="12"
           cardHeaderClassNames="prototype-carreira-card"
           headerNavigation={
@@ -1582,7 +1643,7 @@ export function PrototiposFeriasPage() {
               items={[
                 { label: "Cadastro" },
                 { label: "Direitos e Benefícios" },
-                { label: "Concessão de Férias" },
+                { label: ehPaginaAprovacoes ? "Aprovações de Férias" : "Concessão de Férias" },
               ]}
             />
           }
@@ -1598,22 +1659,24 @@ export function PrototiposFeriasPage() {
             </label>
           </div>
 
-          <div className="prototype-ferias-tabs">
-            <button type="button" className={"prototype-ferias-tab" + (aba === "gestao" ? " is-active" : "")} onClick={() => setAba("gestao")}>
-              Gestão
-            </button>
-            {podeAvaliar(perfil) ? (
-              <button type="button" className={"prototype-ferias-tab" + (aba === "aprovacoes" ? " is-active" : "")} onClick={() => setAba("aprovacoes")}>
-                Aprovações
-                {registrosPendentesAprovacao.length ? (
-                  <span className="prototype-ferias-tab-badge">{registrosPendentesAprovacao.length}</span>
-                ) : null}
+          {/* As Aprovações saíram das abas: agora são o item "Aprovações de Férias" do menu lateral. */}
+          {!ehPaginaAprovacoes ? (
+            <div className="prototype-ferias-tabs">
+              <button type="button" className={"prototype-ferias-tab" + (aba === "gestao" ? " is-active" : "")} onClick={() => setAba("gestao")}>
+                Gestão
               </button>
-            ) : null}
-            <button type="button" className={"prototype-ferias-tab" + (aba === "substituicoes" ? " is-active" : "")} onClick={() => setAba("substituicoes")}>
-              Substituições
-            </button>
-          </div>
+              <button type="button" className={"prototype-ferias-tab" + (aba === "substituicoes" ? " is-active" : "")} onClick={() => setAba("substituicoes")}>
+                Substituições
+              </button>
+            </div>
+          ) : null}
+
+          {ehPaginaAprovacoes && !podeAvaliar(perfil) ? (
+            <div className="prototype-ferias-banner is-alerta" role="note">
+              <i className="pi pi-info-circle" aria-hidden="true" />
+              <span>As aprovações de férias são feitas pelo perfil Aprovador. Altere "Visualizando como" para Aprovador.</span>
+            </div>
+          ) : null}
 
           {aba === "gestao" ? (
             <>
@@ -1881,6 +1944,7 @@ function verboAcaoHistorico(acao: string): string {
     quitacao: "Quitado por",
     remanejamento: "Remanejado por",
     edicao: "Alterado por",
+    restauracao_agendamento: "Restaurado por",
   };
   return verbos[acao] ?? "Registrado por";
 }
@@ -2371,22 +2435,10 @@ export function FormularioIndividual({
   const saldoFecha = totalParcelado === saldoDisponivel;
   const saldoRestante = (saldoDisponivel ?? 0) - totalParcelado;
   const draftFim = calcularFim(draftInicio, draftDias);
-  // CA10(c): o Adicional de 1/3 só pode estar vinculado a uma parcela por período aquisitivo —
-  // se outra parcela já adicionada o tem, o checkbox do rascunho fica bloqueado e desmarcado.
-  // Na edição de uma única parcela, as demais parcelas do registro também contam: o 1/3 já
-  // vinculado a qualquer outra parcela do mesmo período bloqueia o checkbox.
-  // registroBase: vale tanto para Editar quanto para Visualizar com parcela em foco.
-  const parcelasDoRegistro = parcelaFoco && registroBase
-    ? registroBase.parcelas.flatMap((parcela) => (parcela.id === parcelaFoco.id ? parcelas : [parcela]))
-    : parcelas;
-  const indiceParcelaComTerco = parcelasDoRegistro.findIndex((parcela) => parcela.terco);
-  const tercoBloqueadoPorDuplicidade = indiceParcelaComTerco !== -1;
-  const mensagemTercoDuplicado = `O Adicional Constitucional de 1/3 já foi solicitado na Parcela ${indiceParcelaComTerco + 1}.`;
+  // RN009 (Dec. 656/2020, art. 5º, caput, e art. 35, § 1º): o Adicional de 1/3 é proporcional aos
+  // dias de cada parcela e marcado individualmente em cada uma — não há bloqueio por já ter sido
+  // marcado em outra parcela do período.
   const [anexoKey, setAnexoKey] = useState(0);
-
-  useEffect(() => {
-    if (tercoBloqueadoPorDuplicidade && draftTerco) setGozoValor("terco", false);
-  }, [tercoBloqueadoPorDuplicidade, draftTerco, setGozoValor]);
 
   // RN003: concomitância verificada assim que a data é escolhida (sem esperar o clique em
   // "Adicionar esta parcela") e também para as parcelas já adicionadas — senão o aviso
@@ -2416,9 +2468,15 @@ export function FormularioIndividual({
     setAlertaConcomitancia("");
   }, [matricula, draftInicio, draftFim, draftDias, parcelas, somenteLeitura, parcelamentoRestrito, registroParaEditar?.id]);
 
+  // RN004/RN006/RN022: só aparecem as durações que mantêm o parcelamento dentro de um padrão (o saldo
+  // que sobra precisa completar um padrão). Na edição de uma única parcela, o padrão do registro já
+  // foi conferido no lançamento e a duração fica a da parcela original.
   const opcoesDuracao = useMemo(
-    () => duracoesPermitidas(saldoRestante, orgao, cargo),
-    [saldoRestante, orgao, cargo],
+    () =>
+      duracoesPermitidas(saldoRestante, orgao, cargo, setor).filter(
+        (dias) => parcelaFoco || validarPadraoParcelamento([...parcelas.map((p) => p.dias), dias], saldoDisponivel ?? 0).sucesso,
+      ),
+    [saldoRestante, orgao, cargo, setor, parcelas, saldoDisponivel, parcelaFoco],
   );
 
   useEffect(() => {
@@ -2517,7 +2575,7 @@ export function FormularioIndividual({
   };
 
   const adicionarParcelaDraft = () => {
-    if (!opcoesDuracao.includes(draftDias)) { setErro('Duração não permitida para este cargo ou deixaria saldo residual de 5 dias.'); return; }
+    if (!opcoesDuracao.includes(draftDias)) { setErro('Duração não permitida: o parcelamento precisa seguir um dos padrões (1x30, 3x10, 2x15, 10+20 ou 20+10) e respeitar as durações do cargo.'); return; }
     if (parcelas.length >= 3) {
       setErro("Limite de 3 parcelas atingido.");
       return;
@@ -2578,23 +2636,33 @@ export function FormularioIndividual({
         setErro("Informe a data de início e ao menos 1 dia em todas as parcelas.");
         return;
       }
-      // RN005: só parcela ainda não iniciada pode ser alterada — a parcela nova ou ajustada precisa
-      // começar depois de hoje. Parcelas mantidas sem alteração não são reavaliadas.
+      // Parcelas novas ou ajustadas nesta edição (as mantidas sem alteração não são reavaliadas).
       const hojeEdicao = dataLocalISO();
-      const parcelaAlteradaNoPassado = parcelas.find((parcela) => {
+      const parcelasAlteradas = parcelas.filter((parcela) => {
         const original = registroParaEditar!.parcelas.find((p) => p.id === parcela.id);
-        const inalterada = original && original.inicio === parcela.inicio && original.fim === parcela.fim;
-        return !inalterada && parcela.inicio <= hojeEdicao;
+        return !(original && original.inicio === parcela.inicio && original.fim === parcela.fim);
       });
+      // Parcela em usufruto ou já usufruída não pode ser alterada: a nova data precisa ser futura.
+      const parcelaAlteradaNoPassado = parcelasAlteradas.find((parcela) => parcela.inicio <= hojeEdicao);
       if (parcelaAlteradaNoPassado) {
         setErro(`A parcela de ${formatarDataBr(parcelaAlteradaNoPassado.inicio)} não pode ser gravada: a data de início deve ser posterior a hoje (parcela em usufruto ou já usufruída não pode ser alterada).`);
         return;
       }
+      // RN014/RN016: a nova data de início também respeita o prazo de registro (dia 05 do mês anterior).
+      for (const parcela of parcelasAlteradas) {
+        const prazo = validarPrazoRegistroFerias(hojeEdicao, parcela.inicio);
+        if (!prazo.sucesso) { setErro(prazo.mensagem); return; }
+      }
       const saldo = saldoDisponivel ?? diasSolicitados(registroParaEditar!);
       const total = parcelas.reduce((soma, parcela) => soma + parcela.dias, 0);
-      if (total > saldo || (!parcelaFoco && saldo - total === 5) || parcelas.some((parcela) => !duracoesPermitidas(saldo, orgao, cargo).includes(parcela.dias) && !(parcelaFoco && parcela.dias === parcelaFoco.dias))) {
-        setErro('Parcelamento inválido: verifique saldo, cargo e sobra de 5 dias.');
+      if (total > saldo || parcelas.some((parcela) => !duracoesPermitidas(saldo, orgao, cargo, setor).includes(parcela.dias) && !(parcelaFoco && parcela.dias === parcelaFoco.dias))) {
+        setErro('Parcelamento inválido: verifique o saldo e as durações permitidas para o cargo.');
         return;
+      }
+      // RN004/RN006: o parcelamento do registro (sem parcela em foco) precisa caber num padrão.
+      if (!parcelaFoco) {
+        const padrao = validarPadraoParcelamento(parcelas.map((p) => p.dias), saldo);
+        if (!padrao.sucesso) { setErro(padrao.mensagem); return; }
       }
       // Parcela única em edição: as demais parcelas do registro seguem intactas.
       const parcelasFinais = parcelaFoco
@@ -2602,28 +2670,42 @@ export function FormularioIndividual({
         : parcelas;
       const erroIntervalo = validarIntervaloParcelas(parcelasFinais);
       if (erroIntervalo) { setErro(erroIntervalo); return; }
-      // CA10/RN009: o 1/3 só pode estar em uma parcela do período aquisitivo (registro completo).
-      if (parcelasFinais.filter((parcela) => parcela.terco).length > 1) {
-        const indice = parcelasFinais.findIndex((parcela) => parcela.terco);
-        setErro(`O Adicional Constitucional de 1/3 já foi solicitado na Parcela ${indice + 1}.`);
-        return;
-      }
       setErro("");
       // Alterar uma solicitação já Agendada (EM ABERTO) devolve a solicitação ao aprovador
       // quando veio do Portal do Servidor.
       const retornaAoAprovador = registroParaEditar!.origem === "PORTALSERVIDOR" && parcelamentoRestrito;
       const situacaoFinal: SituacaoFerias = retornaAoAprovador ? "AGUARDANDO VALIDAÇÃO" : registroParaEditar!.situacao;
+      // RN014: ao devolver ao aprovador, guarda o agendamento aprovado — se a alteração for
+      // reprovada ou expirar, ele é restaurado sem perda de saldo. O novo prazo da chefia segue a
+      // RN017 a partir da parcela alterada mais antiga.
+      const inicioAlterado = inicioMaisAntigoParcelas(parcelasAlteradas);
       onSalvar({
         ...registroParaEditar!,
         parcelas: parcelasFinais,
         documentos: [...(registroParaEditar!.documentos ?? []), documento],
         historico: eventoEdicao(registroParaEditar!, parcelasFinais, situacaoFinal, documento),
-        ...(retornaAoAprovador ? { situacao: "AGUARDANDO VALIDAÇÃO" as const, avaliadoPor: undefined, avaliadoEm: undefined } : {}),
+        ...(retornaAoAprovador
+          ? {
+              situacao: "AGUARDANDO VALIDAÇÃO" as const,
+              avaliadoPor: undefined,
+              avaliadoEm: undefined,
+              agendamentoAnterior: registroParaEditar!.agendamentoAnterior ?? {
+                parcelas: registroParaEditar!.parcelas.map((p) => ({ ...p })),
+                dataLimiteValidacaoChefia: registroParaEditar!.dataLimiteValidacaoChefia,
+              },
+              ...(inicioAlterado ? { dataLimiteValidacaoChefia: calcularPrazoValidacaoChefia(inicioAlterado) } : {}),
+            }
+          : {}),
       });
       return;
     }
     if (!documento) { setErro('Anexe o documento/despacho formal do SIGEP.'); return; }
-    if (!parcelas.length || parcelas.some(p => !duracoesPermitidas(saldoDisponivel ?? 0, orgao, cargo).includes(p.dias)) || saldoRestante === 5) { setErro('Parcelamento inválido para o cargo ou saldo residual de 5 dias.'); return; }
+    if (!parcelas.length || parcelas.some(p => !duracoesPermitidas(saldoDisponivel ?? 0, orgao, cargo, setor).includes(p.dias))) { setErro('Parcelamento inválido: duração não permitida para o cargo ou acima do saldo.'); return; }
+    // RN004/RN006: o parcelamento precisa caber num padrão e o saldo que sobra precisa completá-lo.
+    {
+      const padrao = validarPadraoParcelamento(parcelas.map((p) => p.dias), saldoDisponivel ?? 0);
+      if (!padrao.sucesso) { setErro(padrao.mensagem); return; }
+    }
     if (!servidorEncontrado || !tipoVinculo || !permiteSolicitacaoFerias(tipoVinculo)) {
       setErro("Férias individuais são permitidas somente para vínculos Efetivo, Comissionado e Contrato Temporário. Residentes técnicos e estagiários não podem solicitar férias.");
       return;
@@ -3049,17 +3131,14 @@ export function FormularioIndividual({
           </div>
         )}
 
-        <label
-          className="prototype-ferias-gozo-terco"
-          title={tercoBloqueadoPorDuplicidade ? mensagemTercoDuplicado : undefined}
-        >
+        <label className="prototype-ferias-gozo-terco">
           <input
             type="checkbox"
             checked={draftTerco}
-            disabled={somenteLeitura || tercoBloqueadoPorDuplicidade}
+            disabled={somenteLeitura}
             onChange={(event) => setGozoValor("terco", event.target.checked)}
           />
-          Pagar o Adicional Constitucional de 1/3 nesta parcela (Art. 19, II)
+          Pagar o Adicional Constitucional de 1/3 nesta parcela, proporcional aos dias dela (Art. 19, II)
         </label>
       </div>
 
@@ -3190,6 +3269,30 @@ export function FormularioColetiva({
   };
   const usaRegraAquisitivoUnemat = orgao === "UNEMAT";
 
+  // Agendamentos já gravados, lidos uma vez por montagem do formulário: base do saldo restante
+  // (RN007) e da sobreposição com a escala (RN004) sem reler o localStorage a cada linha.
+  const registrosGravados = useMemo(() => carregarRegistros(), []);
+  const registrosAtivosGravados = useMemo(
+    () => registrosGravados.filter((registro) => registro.situacao !== "REPROVADO" && registro.situacao !== "PRAZO EXPIRADO"),
+    [registrosGravados],
+  );
+
+  const periodoDoProfessor = useCallback((professor: ProfessorLote) => periodoDisponivelServidor({
+    matricula:professor.matricula, nome:professor.nome, orgao:professor.orgao + '/MT', setor:professor.lotacaoNome,
+    cargo:professor.cargo, tipoVinculo:professor.vinculo, cargoGestao:false,
+    periodoAquisitivoInicio:'2025-01-01', periodoAquisitivoFim:'2025-12-31', saldoDisponivel:professor.saldo,
+  }, registrosGravados), [registrosGravados]);
+
+  /** Coletiva (RN007/RN013): base única de saldo — o do período aquisitivo mais antigo com saldo, já
+   * descontadas as parcelas lançadas/usufruídas da matrícula. Usada na coluna Saldo, no checkbox e no "Lançar". */
+  const saldoBaseColetiva = useCallback((professor: ProfessorLote) => periodoDoProfessor(professor)?.saldo ?? 0, [periodoDoProfessor]);
+
+  /** RN007 (Coletiva): dias do direito já consumidos por lançamentos anteriores no período. */
+  const diasConsumidosColetiva = useCallback(
+    (professor: ProfessorLote) => Math.max(0, professor.saldo - saldoBaseColetiva(professor)),
+    [saldoBaseColetiva],
+  );
+
   /** Erros bloqueantes: o servidor não pode entrar no lote. */
   const errosDe = useCallback((professor: ProfessorLote): string[] => {
     const lista: string[] = [];
@@ -3228,11 +3331,32 @@ export function FormularioColetiva({
         lista.push("Saldo de 30 dias em escola — inconsistência cadastral");
       }
       if (orgao === "UNEMAT" && professor.situacaoLotacao === "Em unidade universitária" && saldo !== 45) {
-        lista.push("Saldo diferente de 45 dias — fora do critério do lote");
+        lista.push("Saldo diferente de 45 dias — fora do critério da coletiva");
+      }
+      // RN004: sobreposição real com férias/recesso já gravados nas datas da escala (julho e
+      // janeiro do Ano da escala). O indicador do mock cobre o caso sem registro gravado.
+      if (!professor.feriasConcomitante) {
+        const sobreposicao = sobreposicaoEscalaColetiva(registrosAtivosGravados, professor.matricula, [
+          { inicio: inicioJulho, fim: fimJulho },
+          { inicio: inicioJaneiro, fim: fimJaneiro },
+        ]);
+        if (sobreposicao) {
+          lista.push(
+            `Já possui férias no período (${formatarDataBr(sobreposicao.inicio)} a ${formatarDataBr(sobreposicao.fim)}) — possível duplicidade`,
+          );
+        }
+      }
+      // RN007: o saldo considera as parcelas já lançadas/usufruídas no período. Sem saldo, ou com
+      // um restante que não fecha as etapas de 15/30 dias, o professor vai para a Individual.
+      const restante = saldoBaseColetiva(professor);
+      if (restante === 0) {
+        lista.push("Sem saldo no período aquisitivo — etapas já lançadas ou usufruídas");
+      } else if (![15, 30, 45].includes(restante)) {
+        lista.push(`Saldo restante de ${restante} dias não fecha as etapas de 15/30 dias — requer agendamento individual`);
       }
     }
     return lista;
-  }, [modoAgendamentoLote, orgao]);
+  }, [modoAgendamentoLote, orgao, registrosAtivosGravados, inicioJulho, fimJulho, inicioJaneiro, fimJaneiro, saldoBaseColetiva]);
 
   /** Avisos não-bloqueantes: o operador deve analisar, mas pode prosseguir. */
   const avisosDe = useCallback((professor: ProfessorLote): string[] => {
@@ -3270,7 +3394,8 @@ export function FormularioColetiva({
     () => professoresLote.filter(
       (professor) =>
         // Coletiva: exclusiva de professor. Agendamento em Lote: cargos de gestão/apoio (não professor).
-        (modoAgendamentoLote ? professor.cargo !== "Professor" : professor.cargo === "Professor") &&
+        // RN001: a nomenclatura de professor varia por órgão (CARGOS_PROFESSOR_POR_ORGAO).
+        modoAgendamentoLote !== ehCargoProfessorDoOrgao(professor.cargo, professor.orgao) &&
         // CA01: cargo de gestão nunca aparece na Coletiva — não é um erro de linha, é exclusão da listagem.
         !(professor.cargoGestao && !modoAgendamentoLote) &&
         professor.orgao === orgao &&
@@ -3357,9 +3482,13 @@ export function FormularioColetiva({
   /** RN (Agendamento em Lote): soma das parcelas marcadas não pode exceder o saldo do servidor. */
   const erroSaldoLote = (professor: ProfessorLote): string | null => {
     const soma = somaDiasSelecionadosLote(professor);
-    if (professor.saldo - soma === 5) return 'Parcelamento deixaria saldo residual de 5 dias';
     if (soma > professor.saldo) {
       return `Parcelas somam ${soma} dias — saldo disponível é de apenas ${professor.saldo} dias`;
+    }
+    // US302 RN007: o saldo remanescente precisa ser 0 ou de no mínimo 10 dias (0, 15 ou 30 para
+    // quem segue o calendário escolar/acadêmico). Sem parcela marcada não há o que conferir.
+    if (soma > 0 && !saldoRemanescenteValido(professor.saldo - soma, seguePadraoCalendario(professor.situacaoLotacao, professor.cargo))) {
+      return `Deixaria saldo remanescente de ${professor.saldo - soma} dias; o saldo restante deve ser 0 ou de no mínimo 10 dias.`;
     }
     return null;
   };
@@ -3402,24 +3531,24 @@ export function FormularioColetiva({
   const diasMarcadosColetiva = (professor: ProfessorLote) =>
     (estadoLinha(professor.id).julho ? 15 : 0) + (estadoLinha(professor.id).janeiro ? 30 : 0);
 
-  const periodoDoProfessor = (professor: ProfessorLote) => periodoDisponivelServidor({
-    matricula:professor.matricula, nome:professor.nome, orgao:professor.orgao + '/MT', setor:professor.lotacaoNome,
-    cargo:professor.cargo, tipoVinculo:professor.vinculo, cargoGestao:false,
-    periodoAquisitivoInicio:'2025-01-01', periodoAquisitivoFim:'2025-12-31', saldoDisponivel:professor.saldo,
-  });
-
-  /** Coletiva (RN001): base única de saldo — o do período aquisitivo mais antigo com saldo, já
-   * descontados os outros lançamentos da matrícula. Usada na coluna Saldo, no checkbox e no "Lançar". */
-  const saldoBaseColetiva = (professor: ProfessorLote) => periodoDoProfessor(professor)?.saldo ?? 0;
-
-  /** Coletiva: motivo para não permitir marcar a parcela (não ultrapassa o saldo restante nem
-   * deixa resíduo de 5 dias). null = pode marcar. As durações 15 e 30 sempre são permitidas
-   * para o cargo/órgão da Coletiva, então só saldo e resíduo bloqueiam. */
+  /** Coletiva: motivo para não permitir marcar a parcela (etapa já consumida, saldo restante ou
+   * saldo remanescente fora da regra da US302 RN007). null = pode marcar. As durações 15 e 30 sempre são permitidas para o
+   * cargo/órgão da Coletiva. */
   const motivoBloqueioParcelaColetiva = (professor: ProfessorLote, campo: "julho" | "janeiro"): string | null => {
     const dias = campo === "julho" ? 15 : 30;
+    // RN007: no direito de 45 dias (15 em julho + 30 em janeiro), a etapa que já foi lançada ou
+    // usufruída no período não pode ser lançada de novo — só a outra etapa continua disponível.
+    if (professor.saldo === 45 && diasConsumidosColetiva(professor) === dias) {
+      return `Etapa de ${campo} (${dias} dias) já lançada ou usufruída no período`;
+    }
     const saldoRestante = saldoBaseColetiva(professor) - diasMarcadosColetiva(professor);
     if (dias > saldoRestante) return `Ultrapassaria o saldo restante de ${saldoRestante} dias`;
-    if (saldoRestante - dias === 5) return "Deixaria saldo residual de 5 dias";
+    // US302 RN007: saldo remanescente 0 ou ≥ 10 dias; em escola/unidade universitária, 0, 15 ou 30.
+    const calendario = seguePadraoCalendario(professor.situacaoLotacao, professor.cargo);
+    const remanescente = saldoRestante - dias;
+    if (!saldoRemanescenteValido(remanescente, calendario)) {
+      return `Deixaria saldo remanescente de ${remanescente} dias, fora de ${calendario ? "0, 15 ou 30" : "0 ou do mínimo de 10"}`;
+    }
     return null;
   };
 
@@ -3453,11 +3582,11 @@ export function FormularioColetiva({
       professoresIncluidos.forEach((professor) => {
         const estado = estadoLinha(professor.id);
         // Mesma regra do bloqueio linha a linha: não marca se ultrapassaria o saldo restante ou
-        // deixaria resíduo de 5 dias (duracoesPermitidas sobre o saldo que sobra).
+        // deixaria saldo remanescente inválido (US302 RN007, via duracoesPermitidasLote).
         if (
           valor &&
           !estado.parcelasLote[duracao] &&
-          !duracoesPermitidas(professor.saldo - somaDiasSelecionadosLote(professor), professor.orgao, professor.cargo).includes(duracao)
+          !duracoesPermitidasLote(professor.saldo - somaDiasSelecionadosLote(professor), seguePadraoCalendario(professor.situacaoLotacao, professor.cargo)).includes(duracao)
         ) return;
         proximo[professor.id] = { ...estado, parcelasLote: { ...estado.parcelasLote, [duracao]: valor } };
       });
@@ -3490,8 +3619,10 @@ export function FormularioColetiva({
       const dias = modoAgendamentoLote ? somaDiasSelecionadosLote(professor) : (estadoLinha(professor.id).julho ? 15 : 0) + (estadoLinha(professor.id).janeiro ? 30 : 0);
       const saldoBase = periodoDoProfessor(professor)?.saldo ?? 0;
       // Sem parcela marcada não há parcelamento a conferir — o caso já é coberto por
-      // "Marque uma parcela…" (evita falso positivo de "sobra de 5 dias" com saldo 5).
-      if (dias > 0 && (saldoBase - dias === 5 || dias > saldoBase)) erros.push(professor.nome + ': parcelamento excede o saldo ou deixa sobra de 5 dias.');
+      // "Marque uma parcela…" (evita falso positivo de saldo remanescente com saldo baixo).
+      if (dias > 0 && (dias > saldoBase || !saldoRemanescenteValido(saldoBase - dias, seguePadraoCalendario(professor.situacaoLotacao, professor.cargo)))) {
+        erros.push(professor.nome + ': parcelamento excede o saldo ou deixa saldo remanescente fora da regra (0 ou mínimo de 10 dias; 0, 15 ou 30 para professor em regência).');
+      }
       if (modoAgendamentoLote && /professor|docente/i.test(professor.cargo) && orgao === 'SEDUC' && [10,20].some(d => estadoLinha(professor.id).parcelasLote[d as DuracaoLote])) erros.push(professor.nome + ': professor SEDUC permite somente 15 ou 30 dias.');
     });
 
@@ -3933,7 +4064,10 @@ export function FormularioColetiva({
                       <span className={temErro ? "prototype-ferias-saldo-inconsistente" : temAviso ? "prototype-ferias-saldo-aviso" : ""}>
                         {usaRegraAquisitivoUnemat && professor.saldoConfirmado === false
                           ? `${professor.saldo} dias · a confirmar`
-                          : `${professor.saldo} dias`}
+                          : !modoAgendamentoLote && diasConsumidosColetiva(professor) > 0
+                            // RN007: mostra o restante após as parcelas já lançadas/usufruídas.
+                            ? `${saldoBaseColetiva(professor)} de ${professor.saldo} dias`
+                            : `${professor.saldo} dias`}
                       </span>
                     </td>
                     <td>
@@ -4192,13 +4326,11 @@ export function FormularioColetiva({
                             // Bloqueia marcar uma parcela nova cuja soma ultrapasse o saldo do
                             // servidor — desmarcar sempre é permitido.
                             const saldoRestante = professor.saldo - somaDiasSelecionadosLote(professor);
-                            const excederiaSaldo = !jaMarcada && (!duracoesPermitidas(saldoRestante, professor.orgao, professor.cargo).includes(duracao));
-                            // Motivo exibido na dica: passar do saldo restante ou deixar resíduo de 5 dias.
+                            const excederiaSaldo = !jaMarcada && !duracoesPermitidasLote(saldoRestante, seguePadraoCalendario(professor.situacaoLotacao, professor.cargo)).includes(duracao);
+                            // Motivo exibido na dica: passar do saldo restante ou deixar saldo remanescente incompatível (US302 RN007).
                             const motivoBloqueio = duracao > saldoRestante
                               ? `Ultrapassaria o saldo restante de ${saldoRestante} dias`
-                              : saldoRestante - duracao === 5
-                                ? "Deixaria saldo residual de 5 dias"
-                                : "Duração não permitida para este cargo/órgão";
+                              : `Deixaria saldo remanescente de ${saldoRestante - duracao} dias; o saldo restante deve ser 0 ou de no mínimo 10 dias.`;
                             return (
                               <td key={duracao} style={{ textAlign: "center" }}>
                                 <input
@@ -4459,7 +4591,7 @@ export function FormularioLote({
       const cadastro = SERVIDORES_MOCK.find(s => s.matricula === servidor.matricula && s.tipoVinculo === servidor.vinculo);
       return cadastro ? periodoDisponivelServidor(cadastro) : undefined;
     });
-    if (periodos.some((p,i) => !p || !duracoesPermitidas(p.saldo, orgao, servidores[i].cargo).includes(dias))) { setErro('Período sem saldo, duração inválida para o cargo ou sobra de 5 dias.'); return; }
+    if (periodos.some((p,i) => !p || !duracoesPermitidas(p.saldo, orgao, servidores[i].cargo).includes(dias))) { setErro('Período sem saldo, duração inválida para o cargo ou saldo remanescente fora da regra (0 ou mínimo de 10 dias; 0, 15 ou 30 para professor em regência).'); return; }
     const novosRegistros: FeriasRegistro[] = servidores.map((servidor, indice) => ({
       id: gerarId() + servidor.id,
       servidorNome: servidor.nome,
@@ -4762,7 +4894,13 @@ export function FormularioRecesso({
   const periodoBloqueadoPorCorte = (periodo: PeriodoAquisitivoRecesso) =>
     ehEstagiario && periodo.inicio < MARCO_CORTE_ESTAGIARIO;
   const periodoSelecionado = periodosDisponiveis.find((periodo) => periodo.inicio === periodoAquisitivoSelecionado) ?? null;
-  const saldoTotalPeriodo = periodoSelecionado?.saldo ?? null;
+  // Estagiário: saldo proporcional exato (2,5 dias por mês completo, até 30/ano), limitado ao saldo
+  // cadastrado. Na edição/visualização vale o saldo do próprio registro.
+  const saldoTotalPeriodo = periodoSelecionado
+    ? (ehEstagiario && !registroBase
+        ? Math.min(periodoSelecionado.saldo, saldoProporcionalEstagiario(dataInicioVinculo, dataLocalISO()))
+        : periodoSelecionado.saldo)
+    : null;
   const parcelasJaAgendadas = useMemo(
     () => carregarRegistros()
       .filter((registro) =>
@@ -4787,9 +4925,20 @@ export function FormularioRecesso({
 
   const totalParceladoResidente = parcelasResidente.reduce((total, parcela) => total + parcela.dias, 0);
   const saldoRestanteEtapas = (saldoDisponivel ?? 0) - totalParceladoResidente;
+  // Dias das etapas do período já agendadas + adicionadas nesta tela (para o padrão do Estagiário).
+  const diasEtapasDoPeriodo = useMemo(
+    () => [...parcelasJaAgendadas.map((p) => p.dias), ...parcelasResidente.map((p) => p.dias)],
+    [parcelasJaAgendadas, parcelasResidente],
+  );
   const opcoesDuracaoRecesso = useMemo(
-    () => [30, 20, 15, 10].filter((d) => d <= saldoRestanteEtapas && saldoRestanteEtapas - d !== 5),
-    [saldoRestanteEtapas],
+    // Residente: US302 RN007 (sobra 0 ou ≥ 10 dias). Estagiário: durações inteiras de 10/15/20/30
+    // dentro do saldo e que caibam num padrão (1x30, 3x10, 2x15, 10+20/20+10) — a sobra pode ser
+    // qualquer valor, inclusive fracionado.
+    () => [30, 20, 15, 10].filter((d) => d <= saldoRestanteEtapas
+      && (ehEstagiario
+        ? duracoesRecessoEstagiario(saldoRestanteEtapas, diasEtapasDoPeriodo).includes(d)
+        : saldoRemanescenteValido(saldoRestanteEtapas - d))),
+    [saldoRestanteEtapas, ehEstagiario, diasEtapasDoPeriodo],
   );
   useEffect(() => {
     if (opcoesDuracaoRecesso.length && !opcoesDuracaoRecesso.includes(draftDuracaoResidente)) {
@@ -4798,9 +4947,9 @@ export function FormularioRecesso({
   }, [opcoesDuracaoRecesso, draftDuracaoResidente, setRecessoGozoValue]);
 
   const draftFimResidente = calcularFim(draftInicioResidente, draftDuracaoResidente ?? 0);
-  // Antecedência mínima da PRÓXIMA etapa: estagiário 30 dias (IN 007/2022); residente técnico
-  // 15 dias para qualquer parcela (IN 002/2024/SEPLAG) — ver validarSolicitacaoRecesso.
-  const antecedenciaMinimaProximaEtapa = ehEstagiario ? 30 : 15;
+  // Antecedência mínima da PRÓXIMA etapa: 15 dias corridos para Estagiário e Residente Técnico
+  // (IN 002/2024/SEPLAG) — ver validarSolicitacaoRecesso.
+  const antecedenciaMinimaProximaEtapa = ehEstagiario ? ESTAGIARIO_ANTECEDENCIA_MINIMA : 15;
   const dataMinimaProximaEtapa = adicionarDiasISO(dataLocalISO(), antecedenciaMinimaProximaEtapa);
 
   // RN003: concomitância verificada assim que a data é escolhida (sem esperar o clique em
@@ -4848,7 +4997,7 @@ export function FormularioRecesso({
       return;
     }
     if (dias > saldoRestanteEtapas) {
-      setErro(`A duração escolhida (${dias} dias) excede o saldo restante (${saldoRestanteEtapas} dias).`);
+      setErro(`A duração escolhida (${dias} dias) excede o saldo restante (${formatarDiasRecesso(saldoRestanteEtapas)} dias).`);
       return;
     }
     if (!draftInicioResidente) {
@@ -4865,6 +5014,7 @@ export function FormularioRecesso({
       quantidade_dias_solicitados: dias,
       numero_parcela: numeroParcela,
       saldo_dias_disponivel: saldoDisponivel ?? 0,
+      dias_parcelas_anteriores: diasEtapasDoPeriodo,
     });
     if (!resultado.sucesso) {
       setErro(resultado.mensagem);
@@ -5079,7 +5229,20 @@ export function FormularioRecesso({
       setErro("Adicione ao menos uma etapa do recesso.");
       return;
     }
-    if (saldoDisponivel - totalParceladoResidente === 5) { setErro('O parcelamento não pode deixar saldo residual de 5 dias.'); return; }
+    {
+      const restanteFinal = saldoDisponivel - totalParceladoResidente;
+      if (ehEstagiario) {
+        // Estagiário: a sobra pode ser qualquer valor (inclusive fracionado); confere só o padrão.
+        const diasTodas = [...parcelasJaAgendadas.map((p) => p.dias), ...parcelasCalculadas.map((p) => p.dias)];
+        if (!cabeEmPadraoParcelamento(diasTodas)) {
+          setErro(`Combinação de etapas fora dos padrões permitidos (1x30, 3x10, 2x15, 10+20 ou 20+10): ${diasTodas.join(" + ")} dias.`);
+          return;
+        }
+      } else if (restanteFinal >= 0 && !saldoRemanescenteValido(restanteFinal)) {
+        setErro(`Deixaria saldo remanescente de ${restanteFinal} dias; o saldo restante deve ser 0 ou de no mínimo 10 dias.`);
+        return;
+      }
+    }
     if (!documento) { setErro('Anexe o documento/despacho formal do recesso.'); return; }
     // Revalida cada etapa com a mesma função usada ao adicionar (defesa em profundidade).
     for (let indice = 0; indice < parcelasCalculadas.length; indice += 1) {
@@ -5093,6 +5256,7 @@ export function FormularioRecesso({
         quantidade_dias_solicitados: parcela.dias,
         numero_parcela: parcelasJaAgendadas.length + indice + 1,
         saldo_dias_disponivel: saldoDisponivel,
+        dias_parcelas_anteriores: [...parcelasJaAgendadas.map((p) => p.dias), ...parcelasCalculadas.slice(0, indice).map((p) => p.dias)],
       });
       if (!resultado.sucesso) {
         setErro(resultado.mensagem);
@@ -5208,7 +5372,7 @@ export function FormularioRecesso({
               <div className="prototype-ferias-servidor-resultado-saldo">
                 <span className="prototype-ferias-indicador-rotulo">Saldo do Período Selecionado</span>
                 <span className="prototype-ferias-badge-saldo">
-                  {periodoSelecionado ? `${saldoDisponivel} dias` : "selecione abaixo"}
+                  {periodoSelecionado ? `${formatarDiasRecesso(saldoDisponivel ?? 0)} dias` : "selecione abaixo"}
                 </span>
               </div>
             </div>
@@ -5271,7 +5435,7 @@ export function FormularioRecesso({
                 <strong>{carencia.meses} {carencia.meses === 1 ? "mês" : "meses"} e {carencia.diasRestantes} {carencia.diasRestantes === 1 ? "dia" : "dias"} ({carencia.totalDias} dias)</strong>
               </div>
             </div>
-            {ehEstagiario ? <p>Estagiário: carência mínima de 6 meses de contrato para liberar usufruto de 15 dias.</p> : (
+            {ehEstagiario ? <p>Estagiário: carência de 6 meses ininterruptos de estágio; saldo proporcional de 2,5 dias por mês completo, até 30 dias por ano.</p> : (
               <div className="prototype-ferias-carencia-badges">
                 <span className={`prototype-ferias-carencia-badge ${carencia.cumpre12 ? "is-ok" : "is-erro"}`}>
                   <i className={`pi ${carencia.cumpre12 ? "pi-check" : "pi-times"}`} />
@@ -5325,7 +5489,7 @@ export function FormularioRecesso({
                     <small className="prototype-ferias-gozo-ajuda">
                       Blocos de 10, 15 ou 20 dias; integral de 30 dias.{" "}
                       {ehEstagiario
-                        ? "Antecedência mínima de 30 dias."
+                        ? `Antecedência mínima de ${ESTAGIARIO_ANTECEDENCIA_MINIMA} dias.`
                         : `Antecedência mínima de ${antecedenciaMinimaProximaEtapa} dias para esta etapa.`}
                     </small>
                     {!ehEstagiario && saldoDisponivel !== null && saldoDisponivel > 0 &&
@@ -5366,8 +5530,8 @@ export function FormularioRecesso({
                     <i className="pi pi-plus" aria-hidden="true" />
                     Adicionar esta etapa
                   </button>
-                  <span className={totalParceladoResidente === (saldoDisponivel ?? 0) ? "prototype-ferias-saldo-ok" : "prototype-ferias-saldo-erro"}>
-                    {totalParceladoResidente} de {saldoDisponivel ?? 0} dias parcelados
+                  <span className={totalParceladoResidente === (saldoDisponivel ?? 0) || (ehEstagiario && totalParceladoResidente > 0 && opcoesDuracaoRecesso.length === 0) ? "prototype-ferias-saldo-ok" : "prototype-ferias-saldo-erro"}>
+                    {totalParceladoResidente} de {formatarDiasRecesso(saldoDisponivel ?? 0)} dias parcelados
                   </span>
                 </div>
               </>
@@ -5432,7 +5596,7 @@ export function FormularioRecesso({
         {bloqueioAuxilioTransporte ? (
           <div className="prototype-ferias-erro-bloqueio" style={{ marginTop: 12, background: "#fffbeb", borderColor: "#fde68a", color: "#92400e" }}>
             {ehEstagiario ? "Estagiário" : "Residente técnico"}: durante o usufruto a bolsa não é descontada, mas o
-            auxílio-transporte é <strong>bloqueado</strong> automaticamente ao validar.
+            auxílio-transporte é <strong>bloqueado</strong> já no lançamento (recesso lançado pelo SIGEP nasce Agendado).
           </div>
         ) : null}
 
@@ -5624,6 +5788,37 @@ function dataDoCarimbo(carimbo?: string): string {
   if (iso) return formatarDataBr(iso[1]);
   const br = carimbo.match(/^(\d{2}\/\d{2}\/\d{4})/);
   return br ? br[1] : carimbo;
+}
+
+/** RN014: restaura o agendamento aprovado antes de uma alteração do Portal que foi reprovada ou
+ * expirou — situação "Agendada", parcelas e prazo anteriores, sem perda de saldo — e registra o
+ * evento no histórico. */
+function restaurarAgendamentoAnterior(
+  registro: FeriasRegistro,
+  motivo: "expiracao" | "rejeitar",
+  ator?: { rotulo: string; matricula?: string; vinculo?: TipoVinculo },
+  justificativa?: string,
+): FeriasRegistro {
+  const anterior = registro.agendamentoAnterior!;
+  const textoMotivo =
+    motivo === "expiracao"
+      ? `A alteração não foi validada pela chefia até ${registro.dataLimiteValidacaoChefia ? formatarDataBr(registro.dataLimiteValidacaoChefia) : "o prazo"}.`
+      : "A alteração foi reprovada.";
+  return {
+    ...registro,
+    situacao: "EM ABERTO",
+    parcelas: anterior.parcelas.map((p) => ({ ...p })),
+    dataLimiteValidacaoChefia: anterior.dataLimiteValidacaoChefia,
+    agendamentoAnterior: undefined,
+    historico: comHistorico(registro, {
+      situacao: "EM ABERTO",
+      acao: "restauracao_agendamento",
+      responsavel: ator?.rotulo ?? "Sistema (verificador automático)",
+      responsavelMatricula: ator?.matricula,
+      responsavelVinculo: ator?.vinculo,
+      justificativa: `${justificativa?.trim() ? `${justificativa.trim()} ` : ""}${textoMotivo} O agendamento aprovado anteriormente foi restaurado, sem perda de saldo.`,
+    }),
+  };
 }
 
 /** Card do evento "Prazo expirado" no histórico: o que aconteceu (chefia não avaliou até a data

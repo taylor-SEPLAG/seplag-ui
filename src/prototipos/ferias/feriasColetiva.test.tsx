@@ -128,3 +128,32 @@ it("mantém visíveis e desabilitados os professores com bloqueios cadastrais", 
   // Coletiva também desabilita a inclusão com erro bloqueante (o "Lançar" barraria de qualquer forma).
   expect((within(linhaTemporario as HTMLTableRowElement).getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
 });
+
+it("Coletiva: nomenclatura do órgão, sobreposição real com a escala e etapa já usufruída (RN001/RN004/RN007)", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 9, 8, 12));
+  try {
+    render(<FormularioColetiva onCancelar={vi.fn()} onSalvar={vi.fn()} />);
+
+    // RN004: férias gravadas em 11/01–25/01/2027 cruzam a janela de janeiro (04/01/2027) da escala 2026.
+    const linhaOtavio = screen.getByText("Otávio Prado Lins").closest("tr") as HTMLTableRowElement;
+    expect(within(linhaOtavio).getByText(/Já possui férias no período \(11\/01\/2027 a 25\/01\/2027\)/)).toBeTruthy();
+    expect((within(linhaOtavio).getByRole("checkbox") as HTMLInputElement).disabled).toBe(true);
+
+    // RN001 + RN007: "Professor da Educação Básica" entra na Coletiva; saldo já descontado dos 15 dias usufruídos.
+    const linhaTereza = screen.getByText("Tereza Campos Lima").closest("tr") as HTMLTableRowElement;
+    expect(within(linhaTereza).getByText("30 de 45 dias")).toBeTruthy();
+    const incluirTereza = within(linhaTereza).getByRole("checkbox") as HTMLInputElement;
+    expect(incluirTereza.disabled).toBe(false);
+    fireEvent.click(incluirTereza);
+
+    fireEvent.click(screen.getByRole("tab", { name: /Parcelas & Alertas/ }));
+    const linhaAba2 = screen.getByText("Tereza Campos Lima").closest("tr") as HTMLTableRowElement;
+    const [julho, janeiro] = within(linhaAba2).getAllByRole("checkbox") as HTMLInputElement[];
+    expect(julho.disabled).toBe(true);
+    expect(julho.title).toBe("Etapa de julho (15 dias) já lançada ou usufruída no período");
+    expect(janeiro.disabled).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
