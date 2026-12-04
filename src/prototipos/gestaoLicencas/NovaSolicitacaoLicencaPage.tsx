@@ -10,9 +10,11 @@ import { BreadcrumbSeplag } from "../../componentes/Breadcrumb";
 import { PrototypeSystemPage, menuGestaoPessoas } from "../PrototiposPage";
 import {
   carregarEventos,
+  versaoAtualEvento,
   configuracaoDoEvento,
   regraDoVinculo,
   GRAUS_PARENTESCO,
+  type EventoLicenca,
 } from "../licencas/model";
 import {
   GESTAO_LICENCAS_PATH,
@@ -51,6 +53,81 @@ function Secao({
       </header>
       <div className="v2v-section-body">{children}</div>
     </section>
+  );
+}
+/**
+ * EXEMPLO VISUAL para o front-end: lista de ocorrências com a versão da
+ * parametrização exibida como flag (pílula) em cada item.
+ * O <select> nativo continua sendo a fonte do valor do formulário (fica oculto);
+ * este componente só desenha a lista com a flag. A versão vem de
+ * `versaoAtualEvento` apenas como exemplo, sem regra de negócio amarrada.
+ */
+function SeletorTipoComVersao({
+  opcoes,
+  valor,
+  alterar,
+}: {
+  opcoes: EventoLicenca[];
+  valor: string;
+  alterar: (id: string) => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const selecionado = opcoes.find((o) => o.id === valor);
+  const Flag = ({ e }: { e: EventoLicenca }) => (
+    <span className="gl-versao-flag">v{versaoAtualEvento(e)}</span>
+  );
+  const rotulo = (e: EventoLicenca) =>
+    `${e.codigo} - ${e.nome} (${e.duracao}${e.situacao !== "Ativo" ? " · Inativo" : ""})`;
+  return (
+    <div
+      className="gl-tipo-select"
+      onBlur={(ev) => {
+        if (!ev.currentTarget.contains(ev.relatedTarget as Node)) setAberto(false);
+      }}
+    >
+      <button
+        type="button"
+        className="gl-tipo-select-trigger"
+        aria-haspopup="listbox"
+        aria-expanded={aberto}
+        aria-label="Selecionar tipo de licença, afastamento ou ausência"
+        onClick={() => setAberto((a) => !a)}
+        onKeyDown={(ev) => ev.key === "Escape" && setAberto(false)}
+      >
+        {selecionado ? (
+          <span className="gl-tipo-select-item">
+            <span>{rotulo(selecionado)}</span>
+            <Flag e={selecionado} />
+          </span>
+        ) : (
+          <span className="gl-tipo-select-placeholder">Selecione...</span>
+        )}
+        <i className={`pi pi-chevron-${aberto ? "up" : "down"}`} aria-hidden="true" />
+      </button>
+      {aberto && (
+        <ul className="gl-tipo-select-lista" role="listbox">
+          {opcoes.map((e) => {
+            const inativo = e.situacao !== "Ativo";
+            return (
+              <li key={e.id} role="option" aria-selected={e.id === valor} aria-disabled={inativo}>
+                <button
+                  type="button"
+                  disabled={inativo}
+                  className="gl-tipo-select-item"
+                  onClick={() => {
+                    alterar(e.id);
+                    setAberto(false);
+                  }}
+                >
+                  <span>{rotulo(e)}</span>
+                  <Flag e={e} />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 export function NovaSolicitacaoContent({
@@ -477,9 +554,11 @@ export function NovaSolicitacaoContent({
           icone="pi-calendar"
         >
           <div className="gl-solicitacao-grid">
-            <label className="gl-span-full">
+            <div className="gl-span-full gl-tipo-campo">
+            <label>
               Tipo de Licença, Afastamento ou Ausência *
               <select
+                className={visualizar ? undefined : "gl-select-nativo-oculto"}
                 required
                 value={eventoId}
                 onChange={(e) => {
@@ -507,6 +586,18 @@ export function NovaSolicitacaoContent({
                   ))}
               </select>
             </label>
+            {!visualizar && (
+              <SeletorTipoComVersao
+                opcoes={parametrizacoes}
+                valor={eventoId}
+                alterar={(id) => {
+                  setEventoId(id);
+                  setParentesco("");
+                  setErro("");
+                }}
+              />
+            )}
+            </div>
               {bloqueioRecorrencia && (
                 <div className="gl-bloqueio-recorrencia gl-span-full" role="alert">
                   <i className="pi pi-ban" aria-hidden="true" />
