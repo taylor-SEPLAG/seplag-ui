@@ -1,0 +1,474 @@
+export const USUARIO_SICONFORM_LOGADO = { nome: "ROBERTO JUNIOR" };
+export const AREAS = [
+  "Setorial",
+  "Conformidade",
+  "Folha de Pagamento",
+] as const;
+export type Area = (typeof AREAS)[number];
+export const SITUACOES = [
+  "Aberto",
+  "Em análise",
+  "Aguardando Setorial",
+  "Encaminhado à Folha",
+  "Em atendimento",
+  "Aguardando validação",
+  "Concluído",
+  "Cancelado",
+] as const;
+export type Situacao = (typeof SITUACOES)[number];
+export const PRIORIDADES = ["Alta", "Média", "Baixa"] as const;
+export type Prioridade = (typeof PRIORIDADES)[number];
+export function normalizarPrioridade(valor: string): Prioridade {
+  const chave = String(valor ?? "")
+    .trim()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  if (chave === "alta" || chave === "urgente") return "Alta";
+  if (chave === "baixa") return "Baixa";
+  return "Média";
+}
+export interface Anexo {
+  nome: string;
+  dados: string;
+  tamanho: number;
+}
+export interface Interacao {
+  id: string;
+  data: string;
+  area: Area;
+  autor: string;
+  acao: string;
+  mensagem: string;
+  anexos: Anexo[];
+}
+export interface DadosChamado {
+  assunto: string;
+  tipo: string;
+  prioridade: Prioridade;
+  solicitante: string;
+  orgao: string;
+  numeroFolha: string;
+  nomeFolha: string;
+  competencia: string;
+  escopo: "CPF" | "Grupo de eleitos" | "Toda a folha";
+  cpf: string;
+  matricula: string;
+  numeroVinculo: string;
+  grupoEleitos: string;
+  descricao: string;
+}
+export interface Chamado extends DadosChamado {
+  id: string;
+  protocolo: string;
+  situacao: Situacao;
+  responsavel: Area;
+  criadoEm: string;
+  atualizadoEm: string;
+  historico: Interacao[];
+}
+export const STORAGE = "sigep.siconform.chamados.v1";
+export const vazio = (): DadosChamado => ({
+  assunto: "",
+  tipo: "Ajuste de folha",
+  prioridade: "Média",
+  solicitante: "",
+  orgao: "",
+  numeroFolha: "",
+  nomeFolha: "",
+  competencia: "",
+  escopo: "CPF",
+  cpf: "",
+  matricula: "",
+  numeroVinculo: "",
+  grupoEleitos: "",
+  descricao: "",
+});
+export const encerrado = (chamado: Chamado) =>
+  ["Concluído", "Cancelado"].includes(chamado.situacao);
+export function validar(dados: DadosChamado): string | undefined {
+  if (!PRIORIDADES.includes(dados.prioridade))
+    return "Selecione uma prioridade válida.";
+  if (
+    ![
+      dados.tipo,
+      dados.assunto,
+      dados.solicitante,
+      dados.orgao,
+      dados.numeroFolha,
+      dados.nomeFolha,
+      dados.descricao,
+    ].every((v) => v.trim())
+  )
+    return "Preencha os campos obrigatórios.";
+  if (!/^(0[1-9]|1[0-2])\/\d{4}$/.test(dados.competencia))
+    return "Informe a competência no formato MM/AAAA.";
+  if (dados.escopo === "CPF" && dados.cpf.replace(/\D/g, "").length !== 11)
+    return "Informe o CPF com 11 dígitos.";
+  if (
+    dados.escopo === "CPF" &&
+    dados.matricula.trim() &&
+    !dados.numeroVinculo.trim()
+  )
+    return "Informe o número do vínculo quando a matrícula estiver preenchida.";
+  if (dados.escopo === "Grupo de eleitos" && !dados.grupoEleitos.trim())
+    return "Informe o grupo de eleitos.";
+  if (dados.assunto.length > 150 || dados.descricao.length > 5000)
+    return "Use até 150 caracteres no assunto e 5.000 na descrição.";
+}
+export function criar(
+  dados: DadosChamado,
+  atuais: Chamado[],
+  area: Area,
+  agora = new Date().toISOString(),
+  anexos: Anexo[] = [],
+): Chamado {
+  const erro = validar(dados);
+  if (erro) throw new Error(erro);
+  if (area !== "Setorial")
+    throw new Error("A abertura da solicitação é realizada pela Setorial.");
+  const ano = new Intl.DateTimeFormat("pt-BR", {
+    year: "numeric",
+    timeZone: "America/Cuiaba",
+  }).format(new Date(agora));
+  const sequencia =
+    Math.max(
+      0,
+      ...atuais
+        .filter((c) => c.protocolo.startsWith(`SC-${ano}-`))
+        .map((c) => Number(c.protocolo.split("-").at(-1)) || 0),
+    ) + 1;
+  const limpos = Object.fromEntries(
+    Object.entries(dados).map(([k, v]) => [k, v.trim()]),
+  ) as unknown as DadosChamado;
+  if (limpos.escopo !== "CPF") {
+    limpos.cpf = "";
+    limpos.matricula = "";
+    limpos.numeroVinculo = "";
+  }
+  if (limpos.escopo !== "Grupo de eleitos") limpos.grupoEleitos = "";
+  return {
+    ...limpos,
+    id: crypto.randomUUID(),
+    protocolo: `SC-${ano}-${String(sequencia).padStart(4, "0")}`,
+    situacao: "Aberto",
+    responsavel: "Conformidade",
+    criadoEm: agora,
+    atualizadoEm: agora,
+    historico: [
+      {
+        id: crypto.randomUUID(),
+        data: agora,
+        area,
+        autor: limpos.solicitante,
+        acao: "Solicitação aberta",
+        mensagem: limpos.descricao,
+        anexos,
+      },
+    ],
+  };
+}
+export const ACOES = {
+  analisar: {
+    rotulo: "Iniciar análise",
+    area: "Conformidade",
+    de: ["Aberto"],
+    para: "Em análise",
+    destino: "Conformidade",
+  },
+  complementar: {
+    rotulo: "Solicitar complemento",
+    area: "Conformidade",
+    de: ["Em análise", "Aguardando validação"],
+    para: "Aguardando Setorial",
+    destino: "Setorial",
+  },
+  responder: {
+    rotulo: "Enviar complemento",
+    area: "Setorial",
+    de: ["Aguardando Setorial"],
+    para: "Em análise",
+    destino: "Conformidade",
+  },
+  encaminhar: {
+    rotulo: "Encaminhar à Folha",
+    area: "Conformidade",
+    de: ["Em análise", "Aguardando validação"],
+    para: "Encaminhado à Folha",
+    destino: "Folha de Pagamento",
+  },
+  atender: {
+    rotulo: "Iniciar atendimento",
+    area: "Folha de Pagamento",
+    de: ["Encaminhado à Folha"],
+    para: "Em atendimento",
+    destino: "Folha de Pagamento",
+  },
+  validar: {
+    rotulo: "Enviar para validação",
+    area: "Folha de Pagamento",
+    de: ["Em atendimento"],
+    para: "Aguardando validação",
+    destino: "Conformidade",
+  },
+  concluir: {
+    rotulo: "Concluir solicitação",
+    area: "Conformidade",
+    de: ["Em análise", "Aguardando validação"],
+    para: "Concluído",
+    destino: "Conformidade",
+  },
+  cancelar: {
+    rotulo: "Cancelar solicitação",
+    area: "Setorial",
+    de: ["Aberto", "Aguardando Setorial"],
+    para: "Cancelado",
+    destino: "Setorial",
+  },
+} as const;
+export type Acao = keyof typeof ACOES;
+export function acoesPermitidas(chamado: Chamado, area: Area): Acao[] {
+  return (Object.keys(ACOES) as Acao[]).filter(
+    (acao) =>
+      ACOES[acao].area === area &&
+      (ACOES[acao].de as readonly string[]).includes(chamado.situacao),
+  );
+}
+export function movimentar(
+  chamado: Chamado,
+  area: Area,
+  autor: string,
+  mensagem: string,
+  acao?: Acao,
+  anexos: Anexo[] = [],
+  agora = new Date().toISOString(),
+): Chamado {
+  if (encerrado(chamado))
+    throw new Error(
+      "Esta solicitação está encerrada e disponível apenas para consulta.",
+    );
+  if (!autor.trim() || !mensagem.trim())
+    throw new Error("Informe seu nome e a mensagem ou parecer.");
+  if (mensagem.length > 5000)
+    throw new Error("Use até 5.000 caracteres na mensagem.");
+  if (acao && !acoesPermitidas(chamado, area).includes(acao))
+    throw new Error(
+      "Esta ação não está disponível para a área e situação atuais.",
+    );
+  const regra = acao ? ACOES[acao] : undefined;
+  return {
+    ...chamado,
+    situacao: regra?.para ?? chamado.situacao,
+    responsavel: regra?.destino ?? chamado.responsavel,
+    atualizadoEm: agora,
+    historico: [
+      ...chamado.historico,
+      {
+        id: crypto.randomUUID(),
+        data: agora,
+        area,
+        autor: autor.trim(),
+        acao: regra?.rotulo ?? "Mensagem registrada",
+        mensagem: mensagem.trim(),
+        anexos,
+      },
+    ],
+  };
+}
+export function salvar(chamados: Chamado[]) {
+  localStorage.setItem(
+    STORAGE,
+    JSON.stringify(
+      chamados.map((c) => ({
+        ...c,
+        prioridade: normalizarPrioridade(c.prioridade),
+      })),
+    ),
+  );
+}
+export function carregar(): { chamados: Chamado[]; erro?: string } {
+  try {
+    const texto = localStorage.getItem(STORAGE);
+    if (texto === null) return { chamados: exemplos() };
+    const dados: unknown = JSON.parse(texto);
+    if (
+      !Array.isArray(dados) ||
+      !dados.every(
+        (c) =>
+          c &&
+          typeof c.id === "string" &&
+          typeof c.protocolo === "string" &&
+          typeof c.assunto === "string" &&
+          typeof c.criadoEm === "string" &&
+          typeof c.atualizadoEm === "string" &&
+          typeof c.orgao === "string" &&
+          typeof c.solicitante === "string" &&
+          typeof c.numeroFolha === "string" &&
+          typeof c.nomeFolha === "string" &&
+          typeof c.competencia === "string" &&
+          AREAS.includes(c.responsavel) &&
+          SITUACOES.includes(c.situacao) &&
+          Array.isArray(c.historico) &&
+          c.historico.every(
+            (i: Interacao) =>
+              i &&
+              typeof i.mensagem === "string" &&
+              typeof i.data === "string" &&
+              Array.isArray(i.anexos),
+          ),
+      )
+    )
+      throw new Error();
+    const normalizados: Chamado[] = dados.map((c) => ({
+      ...c,
+      prioridade: normalizarPrioridade(c.prioridade),
+    }));
+    const migracao = STORAGE + ".cenarios-v2";
+    const exemploAnterior = normalizados.some((c) =>
+      [
+        "Orientação sobre competência de pagamento",
+        "Conferência do auxílio transporte",
+        "Revisão de lançamento na folha complementar",
+      ].includes(c.assunto),
+    );
+    if (
+      normalizados.length &&
+      exemploAnterior &&
+      localStorage.getItem(migracao) !== "1"
+    ) {
+      const atualizados = [...normalizados, ...exemplos(normalizados)];
+      salvar(atualizados);
+      localStorage.setItem(migracao, "1");
+      return { chamados: atualizados };
+    }
+    return { chamados: normalizados };
+  } catch {
+    return {
+      chamados: [],
+      erro: "Não foi possível carregar as solicitações. Os dados salvos foram preservados. Recarregue a página para tentar novamente.",
+    };
+  }
+}
+function exemplos(atuais: Chamado[] = []): Chamado[] {
+  const base = {
+    ...vazio(),
+    solicitante: "Mariana Souza",
+    orgao: "SEPLAG",
+    numeroFolha: "1",
+    nomeFolha: "Folha normal — Dezembro/2026",
+    competencia: "12/2026",
+    escopo: "Grupo de eleitos" as const,
+    grupoEleitos: "Grupo de Ativos",
+  };
+  const cenarios: {
+    situacao: Situacao;
+    assunto: string;
+    descricao: string;
+    caminho: Acao[];
+    prioridade?: Prioridade;
+  }[] = [
+    {
+      situacao: "Aberto",
+      assunto: "Orientação sobre competência de pagamento",
+      descricao:
+        "Solicito orientação sobre a competência de pagamento a informar para o grupo de eleitos.",
+      caminho: [],
+      prioridade: "Baixa",
+    },
+    {
+      situacao: "Em análise",
+      assunto: "Conferência do auxílio transporte",
+      descricao:
+        "Solicito análise do auxílio transporte dos integrantes do grupo informado. Valor de referência indicado: R$ 220,54.",
+      caminho: ["analisar"],
+    },
+    {
+      situacao: "Aguardando Setorial",
+      assunto: "Complemento de informações dos vínculos",
+      descricao:
+        "Solicito conferir a identificação e o período de exercício dos vínculos do grupo informado.",
+      caminho: ["analisar", "complementar"],
+    },
+    {
+      situacao: "Encaminhado à Folha",
+      assunto: "Revisão de lançamento na folha complementar",
+      descricao:
+        "Solicito revisar os lançamentos do grupo e confirmar o período considerado.",
+      caminho: ["analisar", "encaminhar"],
+      prioridade: "Alta",
+    },
+    {
+      situacao: "Em atendimento",
+      assunto: "Correção de desconto na folha",
+      descricao:
+        "Solicito revisar o desconto lançado para os integrantes do grupo informado.",
+      caminho: ["analisar", "encaminhar", "atender"],
+      prioridade: "Alta",
+    },
+    {
+      situacao: "Aguardando validação",
+      assunto: "Validação de ajuste de valores retroativos",
+      descricao:
+        "Solicito revisão dos valores retroativos e posterior conferência da Conformidade.",
+      caminho: ["analisar", "encaminhar", "atender", "validar"],
+    },
+    {
+      situacao: "Concluído",
+      assunto: "Regularização de rubrica de pagamento",
+      descricao:
+        "Solicito conferir e regularizar a rubrica de pagamento do grupo de eleitos.",
+      caminho: ["analisar", "encaminhar", "atender", "validar", "concluir"],
+    },
+    {
+      situacao: "Cancelado",
+      assunto: "Solicitação duplicada de conferência de folha",
+      descricao: "Solicitação de conferência da folha aberta em duplicidade.",
+      caminho: ["cancelar"],
+    },
+  ];
+  const mensagens: Record<Acao, string> = {
+    analisar: "Documentação recebida. Iniciada a conferência dos parâmetros.",
+    complementar:
+      "Informe a relação dos vínculos e confirme o período de exercício para continuidade da análise.",
+    responder: "Encaminho as informações complementares solicitadas.",
+    encaminhar:
+      "Encaminho à Folha de Pagamento para conferência dos lançamentos e providências.",
+    atender:
+      "Atendimento iniciado pela Folha de Pagamento. Os lançamentos estão em verificação.",
+    validar:
+      "Ajuste realizado. Encaminho o resultado à Conformidade para validação.",
+    concluir: "Conferência realizada e ajuste validado. Solicitação concluída.",
+    cancelar:
+      "Solicitação cancelada pela Setorial por duplicidade. A solicitação original permanece em atendimento.",
+  };
+  const novos: Chamado[] = [];
+  for (const [indice, cenario] of cenarios.entries()) {
+    if (atuais.some((c) => c.situacao === cenario.situacao)) continue;
+    const abertura = new Date(Date.UTC(2026, 11, 1, 12, indice * 10));
+    let chamado = criar(
+      {
+        ...base,
+        assunto: cenario.assunto,
+        descricao: cenario.descricao,
+        prioridade: cenario.prioridade ?? "Média",
+      },
+      [...atuais, ...novos],
+      "Setorial",
+      abertura.toISOString(),
+    );
+    cenario.caminho.forEach((acao, etapa) => {
+      const area = ACOES[acao].area;
+      chamado = movimentar(
+        chamado,
+        area,
+        area === "Setorial" ? base.solicitante : "Equipe de " + area,
+        mensagens[acao],
+        acao,
+        [],
+        new Date(abertura.getTime() + (etapa + 1) * 3600000).toISOString(),
+      );
+    });
+    novos.push(chamado);
+  }
+  return novos;
+}

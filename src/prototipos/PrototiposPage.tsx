@@ -1195,7 +1195,9 @@ interface PrototypeSystemPageProps {
   message?: string;
   children?: ReactNode;
   nomeApresentacao?: string;
+  avatarSrc?: string;
   profileExtraActions?: ReactNode;
+  topbarContextControl?: ReactNode;
 }
 
 export function PrototypeSystemPage({
@@ -1205,10 +1207,12 @@ export function PrototypeSystemPage({
   message,
   children,
   nomeApresentacao,
+  avatarSrc,
   profileExtraActions,
+  topbarContextControl,
 }: Readonly<PrototypeSystemPageProps>) {
   const [perfilHeaderDestino, setPerfilHeaderDestino] = useState<HTMLDivElement | null>(null);
-  const usarLayoutSigep = ["GESTÃO DE PESSOAS", "SIGEP", "FOLHA"].includes(nomeSistema);
+  const usarLayoutSigep = ["GESTÃO DE PESSOAS", "SIGEP", "FOLHA", "SICONFORM"].includes(nomeSistema);
   return (
     <PerfilVariacaoHeaderContext.Provider value={perfilHeaderDestino}>
     <SigepAppearanceScope enabled={usarLayoutSigep}>
@@ -1223,10 +1227,11 @@ export function PrototypeSystemPage({
         compactLogoSrc={brasaoMt}
         footerText="SEPLAG - SSCPG - Superintendência de Sistemas Corporativos de Planejamento e Gestão"
         nomeApresentacao={nomeApresentacao ?? USUARIO_SIGEP_LOGADO.nome}
-        avatarSrc={usarLayoutSigep ? avatarUsuario : undefined}
-        avatarDinamico={usarLayoutSigep}
+        avatarSrc={avatarSrc ?? (usarLayoutSigep ? avatarUsuario : undefined)}
+        avatarDinamico={usarLayoutSigep && !avatarSrc}
         mascotePerfil={nomeSistema === "FOLHA" ? "onca" : usarLayoutSigep ? "capivara" : undefined}
         profileExtraActions={profileExtraActions}
+        topbarContextControl={topbarContextControl}
         topbarExtraContent={usarLayoutSigep ? <div className="sigep-profile-slot" ref={setPerfilHeaderDestino} /> : undefined}
         topbarAppearanceControl={usarLayoutSigep ? <SigepAppearanceMenu /> : undefined}
         numrVinculoAtual={2}
