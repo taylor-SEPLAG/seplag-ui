@@ -264,7 +264,7 @@ export function movimentar(
     throw new Error(
       "Esta solicitação está encerrada e disponível apenas para consulta.",
     );
-  if (!autor.trim() || !mensagem.trim())
+  if (!autor.trim() || (acao !== "analisar" && !mensagem.trim()))
     throw new Error("Informe seu nome e a mensagem ou parecer.");
   if (mensagem.length > 5000)
     throw new Error("Use até 5.000 caracteres na mensagem.");

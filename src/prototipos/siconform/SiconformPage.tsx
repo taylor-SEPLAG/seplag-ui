@@ -127,6 +127,83 @@ function PrioridadeTag({ valor }: { valor: string }) {
     </span>
   );
 }
+function LinhaDoTempo({ chamado }: { chamado: Chamado }) {
+  return (
+    <ol className="sc-historico">
+      {[...chamado.historico]
+        .sort((a, b) => a.data.localeCompare(b.data))
+        .map((item) => (
+          <li key={item.id}>
+            <div className="sc-historico-topo">
+              <strong>
+                {item.acao
+                  .replace("Chamado aberto", "Solicitação aberta")
+                  .replace("Concluir chamado", "Concluir solicitação")
+                  .replace("Cancelar chamado", "Cancelar solicitação")}
+              </strong>
+              <time dateTime={item.data}>{dataHora(item.data)}</time>
+            </div>
+            <span>
+              {item.autor} · {item.area}
+            </span>
+            <p>{item.mensagem}</p>
+            <Arquivos arquivos={item.anexos} />
+          </li>
+        ))}
+    </ol>
+  );
+}
+
+function Pareceres({ chamado }: { chamado: Chamado }) {
+  const areas: Area[] =
+    chamado.situacao === "Aguardando Setorial"
+      ? ["Setorial"]
+      : ["Encaminhado a Folha", "Em Atendimento", "Concluido"].includes(
+            chamado.situacao,
+          )
+        ? [
+            "Conformidade",
+            ...(["Em Atendimento", "Concluido"].includes(chamado.situacao)
+              ? ["Folha de Pagamento" as Area]
+              : []),
+          ]
+        : [];
+  return (
+    <>
+      {areas.map((area) => {
+        const parecer = [...chamado.historico]
+          .filter(
+            (item) =>
+              item.area === area &&
+              !["Solicitação aberta", "Chamado aberto"].includes(item.acao) &&
+              item.mensagem.trim(),
+          )
+          .sort((a, b) => b.data.localeCompare(a.data))[0];
+        return (
+          <SecaoProcessamentoFolha
+            key={area}
+            titulo={`Parecer da ${area}`}
+            icone="pi pi-file-edit"
+          >
+            {parecer ? (
+              <div className="sc-parecer">
+                <div className="sc-historico-topo">
+                  <strong>{parecer.autor}</strong>
+                  <time dateTime={parecer.data}>{dataHora(parecer.data)}</time>
+                </div>
+                <p>{parecer.mensagem}</p>
+                <Arquivos arquivos={parecer.anexos} />
+              </div>
+            ) : (
+              <p>Nenhum parecer registrado pela {area}.</p>
+            )}
+          </SecaoProcessamentoFolha>
+        );
+      })}
+    </>
+  );
+}
+
 function Arquivos({
   arquivos,
   remover,
@@ -181,6 +258,8 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   }, [area]);
   const [tela, setTela] = useState<"lista" | "novo" | "detalhe">("lista");
   const [id, setId] = useState<string>();
+  const [historicoId, setHistoricoId] = useState<string>();
+  const registroHistorico = chamados.find((item) => item.id === historicoId);
   useEffect(() => {
     setTela("lista");
     setId(undefined);
@@ -507,6 +586,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
             chamados={chamados}
             area={area}
             abrir={abrir}
+            historico={(item) => setHistoricoId(item.id)}
             podeGravar={podeGravar}
             novo={() => {
               setForm(formularioInicial());
@@ -698,7 +778,10 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                                 area === "Conformidade" &&
                                 item.situacao === "Aberto"
                                   ? "pi pi-clipboard"
-                                  : "pi pi-eye"
+                                  : area === "Setorial" &&
+                                      item.situacao === "Aguardando Setorial"
+                                    ? "pi pi-file-edit"
+                                    : "pi pi-eye"
                               }
                               style={
                                 area === "Conformidade" &&
@@ -707,16 +790,35 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                                       backgroundColor: "#ed6509",
                                       color: "#fff",
                                     }
-                                  : undefined
+                                  : area === "Setorial" &&
+                                      item.situacao === "Aguardando Setorial"
+                                    ? {
+                                        backgroundColor: "#ed6509",
+                                        color: "#fff",
+                                      }
+                                    : undefined
                               }
                               tooltip={
                                 area === "Conformidade" &&
                                 item.situacao === "Aberto"
                                   ? "Analisar Solicitação"
-                                  : undefined
+                                  : area === "Setorial" &&
+                                      item.situacao === "Aguardando Setorial"
+                                    ? "Parecer do Ajuste"
+                                    : undefined
                               }
                               aria-label={`Abrir ${item.protocolo}`}
                               onClick={() => abrir(item)}
+                            />
+                            <BotaoSeplag
+                              icon="pi pi-history"
+                              style={{
+                                backgroundColor: "#64748b",
+                                color: "#fff",
+                              }}
+                              tooltip="Histórico"
+                              aria-label={`Histórico ${item.protocolo}`}
+                              onClick={() => setHistoricoId(item.id)}
                             />
                           </td>
                         </tr>
@@ -1001,32 +1103,11 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                 <p>{chamado.descricao}</p>
               </div>
             </SecaoProcessamentoFolha>
-            <SecaoProcessamentoFolha
-              titulo="Histórico e interações"
-              icone="pi pi-history"
-            >
-              <ol className="sc-historico">
-                {chamado.historico.map((item) => (
-                  <li key={item.id}>
-                    <div className="sc-historico-topo">
-                      <strong>
-                        {item.acao
-                          .replace("Chamado aberto", "Solicitação aberta")
-                          .replace("Concluir chamado", "Concluir solicitação")
-                          .replace("Cancelar chamado", "Cancelar solicitação")}
-                      </strong>
-                      <time dateTime={item.data}>{dataHora(item.data)}</time>
-                    </div>
-                    <span>
-                      {item.autor} · {item.area}
-                    </span>
-                    <p>{item.mensagem}</p>
-                    <Arquivos arquivos={item.anexos} />
-                  </li>
-                ))}
-              </ol>
-            </SecaoProcessamentoFolha>
-            {!encerrado(chamado) ? (
+
+            <Pareceres chamado={chamado} />
+            {!encerrado(chamado) &&
+            (area !== "Setorial" ||
+              ["Aberto", "Aguardando Setorial"].includes(chamado.situacao)) ? (
               <form onSubmit={registrar}>
                 <SecaoProcessamentoFolha
                   titulo="Responder ou movimentar solicitação"
@@ -1058,9 +1139,13 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                         ))}
                       </select>
                     </Campo>
-                    <Campo titulo="Mensagem / Parecer" obrigatorio amplo>
+                    <Campo
+                      titulo="Mensagem / Parecer"
+                      obrigatorio={acao !== "analisar"}
+                      amplo
+                    >
                       <textarea
-                        required
+                        required={acao !== "analisar"}
                         rows={4}
                         value={mensagem}
                         onChange={(e) => setMensagem(e.target.value)}
@@ -1080,19 +1165,43 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                   </div>
                 </SecaoProcessamentoFolha>
               </form>
-            ) : (
+            ) : encerrado(chamado) ? (
               <div className="sc-aviso">
                 <i className="pi pi-lock" aria-hidden="true" />
                 Solicitação{" "}
                 {chamado.situacao === "Concluido" ? "concluída" : "cancelada"}.
                 O histórico permanece disponível para consulta.
               </div>
-            )}
+            ) : null}
             <footer className="sc-acoes sc-acoes--voltar">
               <BotaoVoltarSeplag label="Cancelar" onClick={voltar} />
             </footer>
           </div>
         )}
+        <ModalSeplag
+          visible={Boolean(registroHistorico)}
+          titulo={`Histórico — ${registroHistorico?.protocolo ?? ""}`}
+          fechar={() => setHistoricoId(undefined)}
+          tamanho="min(760px, 94vw)"
+          customFooter={
+            <BotaoVoltarSeplag
+              label="Fechar"
+              onClick={() => setHistoricoId(undefined)}
+            />
+          }
+        >
+          {registroHistorico && (
+            <div className="sc-historico-modal">
+              <p>{registroHistorico.assunto}</p>
+              <SecaoProcessamentoFolha
+                titulo="Histórico e interações"
+                icone="pi pi-history"
+              >
+                <LinhaDoTempo chamado={registroHistorico} />
+              </SecaoProcessamentoFolha>
+            </div>
+          )}
+        </ModalSeplag>
         <ModalSeplag
           visible={confirmarSaida}
           titulo="Descartar alterações?"

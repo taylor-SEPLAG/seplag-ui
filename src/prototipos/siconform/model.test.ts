@@ -107,7 +107,16 @@ it("exige justificativa e limpa dados da abrangência não selecionada", () => {
   expect(chamado.matricula).toBe("");
   expect(() =>
     movimentar(chamado, "Conformidade", "Ana", " ", "analisar"),
+  ).not.toThrow();
+  const emAnalise = movimentar(chamado, "Conformidade", "Ana", "", "analisar");
+  expect(emAnalise.situacao).toBe("Em Analise");
+  expect(emAnalise.historico.at(-1)?.acao).toBe("Iniciar análise");
+  expect(() =>
+    movimentar(emAnalise, "Conformidade", "Ana", " ", "encaminhar"),
   ).toThrow(/mensagem/);
+  expect(() => movimentar(emAnalise, "Conformidade", "Ana", " ")).toThrow(
+    /mensagem/,
+  );
   expect(() =>
     criar({ ...dados(), escopo: "CPF", cpf: "" }, [], "Setorial"),
   ).toThrow(/CPF/);

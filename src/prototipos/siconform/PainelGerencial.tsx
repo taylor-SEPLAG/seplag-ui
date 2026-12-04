@@ -16,12 +16,14 @@ export function PainelGerencial({
   chamados,
   area,
   abrir,
+  historico,
   novo,
   podeGravar,
 }: {
   chamados: Chamado[];
   area: Area;
   abrir: (chamado: Chamado) => void;
+  historico: (chamado: Chamado) => void;
   novo: () => void;
   podeGravar: boolean;
 }) {
@@ -231,20 +233,36 @@ export function PainelGerencial({
                       icon={
                         area === "Conformidade" && c.situacao === "Aberto"
                           ? "pi pi-clipboard"
-                          : "pi pi-eye"
+                          : area === "Setorial" &&
+                              c.situacao === "Aguardando Setorial"
+                            ? "pi pi-file-edit"
+                            : "pi pi-eye"
                       }
                       style={
                         area === "Conformidade" && c.situacao === "Aberto"
                           ? { backgroundColor: "#ed6509", color: "#fff" }
-                          : undefined
+                          : area === "Setorial" &&
+                              c.situacao === "Aguardando Setorial"
+                            ? { backgroundColor: "#ed6509", color: "#fff" }
+                            : undefined
                       }
                       tooltip={
                         area === "Conformidade" && c.situacao === "Aberto"
                           ? "Analisar Solicitação"
-                          : undefined
+                          : area === "Setorial" &&
+                              c.situacao === "Aguardando Setorial"
+                            ? "Parecer do Ajuste"
+                            : undefined
                       }
                       aria-label={`Abrir ${c.protocolo}`}
                       onClick={() => abrir(c)}
+                    />
+                    <BotaoSeplag
+                      icon="pi pi-history"
+                      style={{ backgroundColor: "#64748b", color: "#fff" }}
+                      tooltip="Histórico"
+                      aria-label={`Histórico ${c.protocolo}`}
+                      onClick={() => historico(c)}
                     />
                   </td>
                 </tr>
