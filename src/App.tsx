@@ -349,6 +349,9 @@ function HomePage() {
               <Link to="/prototipos" className="btn-primary">
                 Abrir protótipos
               </Link>
+              <Link to="/prototipos/conformidade" className="btn-primary">
+                SICONFORM
+              </Link>
               <Link to="/docs" className="btn-secondary">
                 Ver documentação
               </Link>
