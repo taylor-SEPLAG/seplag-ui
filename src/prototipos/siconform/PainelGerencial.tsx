@@ -53,9 +53,9 @@ export function PainelGerencial({
     },
     {
       titulo: "Concluídas",
-      valor: chamados.filter((c) => c.situacao === "Concluído").length,
+      valor: chamados.filter((c) => c.situacao === "Concluido").length,
       icone: "pi pi-check-circle",
-      to: destino("situacao", "Concluído"),
+      to: destino("situacao", "Concluido"),
       texto: "Atendimentos finalizados",
     },
   ];
@@ -74,7 +74,7 @@ export function PainelGerencial({
             <i className="pi pi-list" aria-hidden="true" />
             Ver solicitações
           </Link>
-          {area === "Setorial" && (
+          {(area === "Setorial" || area === "Conformidade") && (
             <BotaoSeplag
               label="Nova solicitação"
               icon="pi pi-plus"
@@ -219,7 +219,7 @@ export function PainelGerencial({
                   </td>
                   <td>
                     <span
-                      className={`sc-tag sc-tag--${c.situacao === "Concluído" ? "sucesso" : c.situacao === "Cancelado" ? "neutro" : "azul"}`}
+                      className={`sc-tag sc-tag--${c.situacao === "Concluido" ? "sucesso" : c.situacao === "Cancelado" ? "neutro" : "azul"}`}
                     >
                       {c.situacao}
                     </span>
@@ -228,7 +228,21 @@ export function PainelGerencial({
                   <td>
                     <BotaoSeplag
                       label="Abrir"
-                      icon="pi pi-eye"
+                      icon={
+                        area === "Conformidade" && c.situacao === "Aberto"
+                          ? "pi pi-clipboard"
+                          : "pi pi-eye"
+                      }
+                      style={
+                        area === "Conformidade" && c.situacao === "Aberto"
+                          ? { backgroundColor: "#ed6509", color: "#fff" }
+                          : undefined
+                      }
+                      tooltip={
+                        area === "Conformidade" && c.situacao === "Aberto"
+                          ? "Analisar Solicitação"
+                          : undefined
+                      }
                       aria-label={`Abrir ${c.protocolo}`}
                       onClick={() => abrir(c)}
                     />

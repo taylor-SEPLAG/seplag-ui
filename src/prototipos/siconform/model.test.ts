@@ -83,7 +83,7 @@ it("executa complemento, atendimento e validação respeitando as áreas", () =>
     "Ajuste realizado",
     "validar",
   );
-  expect(chamado.situacao).toBe("Aguardando validação");
+  expect(chamado.situacao).toBe("Em Analise");
   chamado = movimentar(
     chamado,
     "Conformidade",
@@ -91,7 +91,7 @@ it("executa complemento, atendimento e validação respeitando as áreas", () =>
     "Conferência concluída",
     "concluir",
   );
-  expect(chamado.situacao).toBe("Concluído");
+  expect(chamado.situacao).toBe("Concluido");
   expect(chamado.historico).toHaveLength(8);
   expect(() =>
     movimentar(chamado, "Setorial", "Maria", "Nova mensagem"),
@@ -131,19 +131,19 @@ it("salva as solicitações independentemente dos dados da folha e preserva arma
 
 it("inclui uma solicitação por situação com as ações corretas de cada área", () => {
   const { chamados } = carregar();
-  expect(chamados).toHaveLength(SITUACOES.length);
+  expect(chamados).toHaveLength(SITUACOES.length + 3);
   expect(new Set(chamados.map((c) => c.situacao))).toEqual(new Set(SITUACOES));
+  expect(chamados.filter((c) => c.situacao === "Aberto")).toHaveLength(4);
   expect(new Set(chamados.map((c) => c.protocolo)).size).toBe(chamados.length);
   const esperadas: Record<string, Partial<Record<string, string[]>>> = {
     Aberto: { Setorial: ["cancelar"], Conformidade: ["analisar"] },
-    "Em análise": { Conformidade: ["complementar", "encaminhar", "concluir"] },
+
+    "Em Analise": { Conformidade: ["complementar", "encaminhar", "concluir"] },
     "Aguardando Setorial": { Setorial: ["responder", "cancelar"] },
-    "Encaminhado à Folha": { "Folha de Pagamento": ["atender"] },
-    "Em atendimento": { "Folha de Pagamento": ["validar"] },
-    "Aguardando validação": {
-      Conformidade: ["complementar", "encaminhar", "concluir"],
-    },
-    Concluído: {},
+    "Encaminhado a Folha": { "Folha de Pagamento": ["atender"] },
+    "Em Atendimento": { "Folha de Pagamento": ["validar"] },
+
+    Concluido: {},
     Cancelado: {},
   };
   for (const chamado of chamados) {
@@ -157,11 +157,11 @@ it("inclui uma solicitação por situação com as ações corretas de cada áre
 });
 it("completa os exemplos anteriores uma única vez e preserva solicitações já movimentados", () => {
   const legados = carregar().chamados.filter((c) =>
-    ["Aberto", "Em análise", "Encaminhado à Folha"].includes(c.situacao),
+    ["Aberto", "Em Analise", "Encaminhado a Folha"].includes(c.situacao),
   );
   salvar(legados);
   const migrados = carregar().chamados;
-  expect(migrados).toHaveLength(8);
+  expect(migrados).toHaveLength(SITUACOES.length + 3);
   for (const legado of legados)
     expect(migrados.find((c) => c.id === legado.id)).toEqual(legado);
   const aberto = migrados.find((c) => c.situacao === "Aberto")!;
@@ -173,8 +173,12 @@ it("completa os exemplos anteriores uma única vez e preserva solicitações já
     "analisar",
   );
   salvar(migrados.map((c) => (c.id === aberto.id ? alterado : c)));
-  expect(carregar().chamados).toHaveLength(8);
-  expect(carregar().chamados.some((c) => c.situacao === "Aberto")).toBe(false);
+  expect(carregar().chamados).toHaveLength(SITUACOES.length + 3);
+  expect(
+    carregar().chamados.some(
+      (c) => c.id === aberto.id && c.situacao === "Aberto",
+    ),
+  ).toBe(false);
 });
 
 it("adapta prioridades antigas preservando os demais dados", () => {
@@ -227,4 +231,22 @@ it("exige vinculo somente quando a matricula do CPF estiver preenchida", () => {
   expect(() =>
     criar({ ...formulario, escopo: "Grupo de eleitos" }, [], "Setorial"),
   ).not.toThrow();
+});
+
+it("converte situacoes antigas sem perder solicitacoes", () => {
+  const chamado = criar(dados(), [], "Setorial");
+  for (const [antiga, atual] of [
+    ["Aberto", "Aberto"],
+    ["Aguardando valida\u00e7\u00e3o", "Em Analise"],
+    ["Conclu\u00eddo", "Concluido"],
+  ]) {
+    localStorage.setItem(
+      STORAGE,
+      JSON.stringify([{ ...chamado, situacao: antiga }]),
+    );
+    const resultado = carregar();
+    expect(resultado.erro).toBeUndefined();
+    expect(resultado.chamados[0].situacao).toBe(atual);
+    expect(resultado.chamados[0].id).toBe(chamado.id);
+  }
 });

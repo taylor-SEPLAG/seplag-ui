@@ -37,6 +37,29 @@ const abrir = () =>
   );
 const preencher = (nome: string | RegExp, valor: string) =>
   fireEvent.change(screen.getByLabelText(nome), { target: { value: valor } });
+it("permite abrir e enviar uma solicitação pela Conformidade", async () => {
+  localStorage.setItem(STORAGE, "[]");
+  sessionStorage.setItem("sigep.siconform.area", "Conformidade");
+  abrir();
+  fireEvent.click(screen.getByRole("button", { name: "Nova solicitação" }));
+  preencher(/Assunto/, "Solicitação da Conformidade");
+  preencher(/Órgão\/Entidade/, "SEPLAG");
+  preencher(/Número da folha/, "1");
+  preencher(/Nome da folha/, "Folha normal");
+  preencher(/Competência/, "12/2026");
+  preencher(/Abrangência/, "Toda a folha");
+  preencher(/Descrição da solicitação/, "Analisar os valores da folha.");
+  const enviar = screen.getByRole("button", { name: "Enviar à Conformidade" });
+  expect((enviar as HTMLButtonElement).disabled).toBe(false);
+  fireEvent.click(enviar);
+  await waitFor(() =>
+    expect(screen.getByText("Dados da solicitação")).toBeTruthy(),
+  );
+  const chamado = carregar().chamados[0];
+  expect(chamado.historico[0].area).toBe("Conformidade");
+  expect(chamado.responsavel).toBe("Conformidade");
+  expect(chamado.situacao).toBe("Aberto");
+});
 it("abre solicitação com folha e grupo manuais, tramita até a folha e persiste o histórico", async () => {
   localStorage.setItem(STORAGE, "[]");
   abrir();
@@ -65,7 +88,14 @@ it("abre solicitação com folha e grupo manuais, tramita até a folha e persist
   expect(carregar().chamados[0].solicitante).toBe("ROBERTO JUNIOR");
   expect(carregar().chamados[0].nomeFolha).toBe("Folha manual de teste");
   preencher("Área de atuação", "Conformidade");
-  preencher(/Seu nome/, "Analista Conformidade");
+  expect(
+    (screen.getByLabelText(/Responsável pela Análise/) as HTMLInputElement)
+      .value,
+  ).toBe("ROBERTO JUNIOR");
+  expect(
+    (screen.getByLabelText(/Responsável pela Análise/) as HTMLInputElement)
+      .disabled,
+  ).toBe(true);
   preencher("Ação", "analisar");
   preencher(/Mensagem \/ Parecer/, "Recebido para análise");
   fireEvent.click(screen.getByRole("button", { name: "Iniciar análise" }));
@@ -105,7 +135,14 @@ it("preserva o formulário e informa erro quando o armazenamento está cheio", (
   fireEvent.click(
     screen.getByRole("button", { name: "Abrir " + aberta.protocolo }),
   );
-  preencher(/Seu nome/, "Mariana");
+  expect(
+    (screen.getByLabelText(/Responsável pela Análise/) as HTMLInputElement)
+      .value,
+  ).toBe("ROBERTO JUNIOR");
+  expect(
+    (screen.getByLabelText(/Responsável pela Análise/) as HTMLInputElement)
+      .disabled,
+  ).toBe(true);
   preencher(/Mensagem \/ Parecer/, "Complemento a preservar");
   vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new Error("QuotaExceededError");

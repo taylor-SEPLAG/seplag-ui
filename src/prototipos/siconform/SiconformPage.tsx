@@ -108,7 +108,7 @@ function Campo({
 }
 function Situacao({ chamado }: { chamado: Chamado }) {
   const classe =
-    chamado.situacao === "Concluído"
+    chamado.situacao === "Concluido"
       ? "sucesso"
       : chamado.situacao === "Cancelado"
         ? "neutro"
@@ -199,7 +199,6 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   const [tamanho, setTamanho] = useState(10);
   const [feedback, setFeedback] = useState("");
   const [erro, setErro] = useState("");
-  const [autor, setAutor] = useState("");
   const [mensagem, setMensagem] = useState("");
   const [acao, setAcao] = useState<Acao | "">("");
   const [anexos, setAnexos] = useState<Anexo[]>([]);
@@ -233,7 +232,6 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   const abrir = (item: Chamado) => {
     setId(item.id);
     setTela("detalhe");
-    setAutor("");
     limparComposicao();
     setFeedback("");
   };
@@ -362,7 +360,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
       const atualizado = movimentar(
         chamado,
         area,
-        autor,
+        USUARIO_SICONFORM_LOGADO.nome,
         mensagem,
         acao || undefined,
         anexos,
@@ -541,7 +539,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                 },
                 {
                   rotulo: "Concluídas",
-                  valor: chamados.filter((c) => c.situacao === "Concluído")
+                  valor: chamados.filter((c) => c.situacao === "Concluido")
                     .length,
                   icone: "pi pi-check-circle",
                 },
@@ -564,7 +562,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                     acompanhe os retornos das áreas responsáveis.
                   </p>
                 </div>
-                {area === "Setorial" && (
+                {(area === "Setorial" || area === "Conformidade") && (
                   <BotaoSeplag
                     label="Nova solicitação"
                     icon="pi pi-plus"
@@ -696,7 +694,27 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                           </td>
                           <td>
                             <BotaoSeplag
-                              icon="pi pi-eye"
+                              icon={
+                                area === "Conformidade" &&
+                                item.situacao === "Aberto"
+                                  ? "pi pi-clipboard"
+                                  : "pi pi-eye"
+                              }
+                              style={
+                                area === "Conformidade" &&
+                                item.situacao === "Aberto"
+                                  ? {
+                                      backgroundColor: "#ed6509",
+                                      color: "#fff",
+                                    }
+                                  : undefined
+                              }
+                              tooltip={
+                                area === "Conformidade" &&
+                                item.situacao === "Aberto"
+                                  ? "Analisar Solicitação"
+                                  : undefined
+                              }
                               aria-label={`Abrir ${item.protocolo}`}
                               onClick={() => abrir(item)}
                             />
@@ -710,8 +728,8 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                     <i className="pi pi-inbox" aria-hidden="true" />
                     <h3>Nenhuma solicitação encontrada</h3>
                     <p>
-                      Revise os filtros ou abra um nova solicitação pela área
-                      Setorial.
+                      Revise os filtros ou abra uma nova solicitação pela área
+                      Setorial ou de Conformidade.
                     </p>
                   </div>
                 )}
@@ -927,7 +945,10 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                 type="submit"
                 label="Enviar à Conformidade"
                 icon="pi pi-send"
-                disabled={!podeGravar || area !== "Setorial"}
+                disabled={
+                  !podeGravar ||
+                  (area !== "Setorial" && area !== "Conformidade")
+                }
               />
             </footer>
           </form>
@@ -1013,11 +1034,13 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                   descricao={`Atuação atual: ${area}. Próxima área responsável: ${chamado.responsavel}.`}
                 >
                   <div className="sc-grid">
-                    <Campo titulo="Seu nome" obrigatorio>
+                    <Campo titulo="Responsável pela Análise" obrigatorio>
                       <input
                         required
-                        value={autor}
-                        onChange={(e) => setAutor(e.target.value)}
+                        value={USUARIO_SICONFORM_LOGADO.nome}
+                        disabled
+                        readOnly
+                        aria-readonly="true"
                         maxLength={150}
                         placeholder="Identifique o responsável pela interação"
                       />
@@ -1061,17 +1084,12 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
               <div className="sc-aviso">
                 <i className="pi pi-lock" aria-hidden="true" />
                 Solicitação{" "}
-                {chamado.situacao === "Concluído" ? "concluída" : "cancelada"}.
+                {chamado.situacao === "Concluido" ? "concluída" : "cancelada"}.
                 O histórico permanece disponível para consulta.
               </div>
             )}
             <footer className="sc-acoes sc-acoes--voltar">
-              <BotaoSeplag
-                outlined
-                label="Voltar aas solicitações"
-                icon="pi pi-arrow-left"
-                onClick={voltar}
-              />
+              <BotaoVoltarSeplag label="Cancelar" onClick={voltar} />
             </footer>
           </div>
         )}

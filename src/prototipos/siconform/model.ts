@@ -7,15 +7,30 @@ export const AREAS = [
 export type Area = (typeof AREAS)[number];
 export const SITUACOES = [
   "Aberto",
-  "Em análise",
+  "Em Analise",
   "Aguardando Setorial",
-  "Encaminhado à Folha",
-  "Em atendimento",
-  "Aguardando validação",
-  "Concluído",
+  "Encaminhado a Folha",
+  "Em Atendimento",
+  "Concluido",
   "Cancelado",
 ] as const;
 export type Situacao = (typeof SITUACOES)[number];
+export function normalizarSituacao(valor: unknown): Situacao | undefined {
+  if (typeof valor !== "string") return undefined;
+  const anteriores: Record<string, Situacao> = {
+    "Em aberto": "Aberto",
+    Aberto: "Aberto",
+    "Em análise": "Em Analise",
+    "Encaminhado à Folha": "Encaminhado a Folha",
+    "Em atendimento": "Em Atendimento",
+    Concluído: "Concluido",
+    "Aguardando validação": "Em Analise",
+  };
+  return (
+    anteriores[valor] ??
+    (SITUACOES.includes(valor as Situacao) ? (valor as Situacao) : undefined)
+  );
+}
 export const PRIORIDADES = ["Alta", "Média", "Baixa"] as const;
 export type Prioridade = (typeof PRIORIDADES)[number];
 export function normalizarPrioridade(valor: string): Prioridade {
@@ -85,7 +100,7 @@ export const vazio = (): DadosChamado => ({
   descricao: "",
 });
 export const encerrado = (chamado: Chamado) =>
-  ["Concluído", "Cancelado"].includes(chamado.situacao);
+  ["Concluido", "Cancelado"].includes(chamado.situacao);
 export function validar(dados: DadosChamado): string | undefined {
   if (!PRIORIDADES.includes(dados.prioridade))
     return "Selecione uma prioridade válida.";
@@ -125,8 +140,10 @@ export function criar(
 ): Chamado {
   const erro = validar(dados);
   if (erro) throw new Error(erro);
-  if (area !== "Setorial")
-    throw new Error("A abertura da solicitação é realizada pela Setorial.");
+  if (area !== "Setorial" && area !== "Conformidade")
+    throw new Error(
+      "A abertura da solicitação é realizada pela Setorial ou Conformidade.",
+    );
   const ano = new Intl.DateTimeFormat("pt-BR", {
     year: "numeric",
     timeZone: "America/Cuiaba",
@@ -173,13 +190,13 @@ export const ACOES = {
     rotulo: "Iniciar análise",
     area: "Conformidade",
     de: ["Aberto"],
-    para: "Em análise",
+    para: "Em Analise",
     destino: "Conformidade",
   },
   complementar: {
     rotulo: "Solicitar complemento",
     area: "Conformidade",
-    de: ["Em análise", "Aguardando validação"],
+    de: ["Em Analise"],
     para: "Aguardando Setorial",
     destino: "Setorial",
   },
@@ -187,35 +204,35 @@ export const ACOES = {
     rotulo: "Enviar complemento",
     area: "Setorial",
     de: ["Aguardando Setorial"],
-    para: "Em análise",
+    para: "Em Analise",
     destino: "Conformidade",
   },
   encaminhar: {
     rotulo: "Encaminhar à Folha",
     area: "Conformidade",
-    de: ["Em análise", "Aguardando validação"],
-    para: "Encaminhado à Folha",
+    de: ["Em Analise"],
+    para: "Encaminhado a Folha",
     destino: "Folha de Pagamento",
   },
   atender: {
     rotulo: "Iniciar atendimento",
     area: "Folha de Pagamento",
-    de: ["Encaminhado à Folha"],
-    para: "Em atendimento",
+    de: ["Encaminhado a Folha"],
+    para: "Em Atendimento",
     destino: "Folha de Pagamento",
   },
   validar: {
     rotulo: "Enviar para validação",
     area: "Folha de Pagamento",
-    de: ["Em atendimento"],
-    para: "Aguardando validação",
+    de: ["Em Atendimento"],
+    para: "Em Analise",
     destino: "Conformidade",
   },
   concluir: {
     rotulo: "Concluir solicitação",
     area: "Conformidade",
-    de: ["Em análise", "Aguardando validação"],
-    para: "Concluído",
+    de: ["Em Analise"],
+    para: "Concluido",
     destino: "Conformidade",
   },
   cancelar: {
@@ -289,8 +306,18 @@ export function salvar(chamados: Chamado[]) {
 export function carregar(): { chamados: Chamado[]; erro?: string } {
   try {
     const texto = localStorage.getItem(STORAGE);
-    if (texto === null) return { chamados: exemplos() };
-    const dados: unknown = JSON.parse(texto);
+    if (texto === null) {
+      const iniciais = exemplos();
+      return { chamados: [...iniciais, ...exemplosAbertos(iniciais)] };
+    }
+    const lidos: unknown = JSON.parse(texto);
+    const dados: unknown = Array.isArray(lidos)
+      ? lidos.map((c) =>
+          c && typeof c === "object"
+            ? { ...c, situacao: normalizarSituacao(c.situacao) ?? c.situacao }
+            : c,
+        )
+      : lidos;
     if (
       !Array.isArray(dados) ||
       !dados.every(
@@ -337,8 +364,18 @@ export function carregar(): { chamados: Chamado[]; erro?: string } {
       localStorage.getItem(migracao) !== "1"
     ) {
       const atualizados = [...normalizados, ...exemplos(normalizados)];
+      atualizados.push(...exemplosAbertos(atualizados));
       salvar(atualizados);
       localStorage.setItem(migracao, "1");
+      return { chamados: atualizados };
+    }
+    if (
+      exemploAnterior &&
+      localStorage.getItem(STORAGE + ".abertos-v1") !== "1"
+    ) {
+      const atualizados = [...normalizados, ...exemplosAbertos(normalizados)];
+      salvar(atualizados);
+      localStorage.setItem(STORAGE + ".abertos-v1", "1");
       return { chamados: atualizados };
     }
     return { chamados: normalizados };
@@ -376,7 +413,7 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
       prioridade: "Baixa",
     },
     {
-      situacao: "Em análise",
+      situacao: "Em Analise",
       assunto: "Conferência do auxílio transporte",
       descricao:
         "Solicito análise do auxílio transporte dos integrantes do grupo informado. Valor de referência indicado: R$ 220,54.",
@@ -390,7 +427,7 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
       caminho: ["analisar", "complementar"],
     },
     {
-      situacao: "Encaminhado à Folha",
+      situacao: "Encaminhado a Folha",
       assunto: "Revisão de lançamento na folha complementar",
       descricao:
         "Solicito revisar os lançamentos do grupo e confirmar o período considerado.",
@@ -398,22 +435,16 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
       prioridade: "Alta",
     },
     {
-      situacao: "Em atendimento",
+      situacao: "Em Atendimento",
       assunto: "Correção de desconto na folha",
       descricao:
         "Solicito revisar o desconto lançado para os integrantes do grupo informado.",
       caminho: ["analisar", "encaminhar", "atender"],
       prioridade: "Alta",
     },
+
     {
-      situacao: "Aguardando validação",
-      assunto: "Validação de ajuste de valores retroativos",
-      descricao:
-        "Solicito revisão dos valores retroativos e posterior conferência da Conformidade.",
-      caminho: ["analisar", "encaminhar", "atender", "validar"],
-    },
-    {
-      situacao: "Concluído",
+      situacao: "Concluido",
       assunto: "Regularização de rubrica de pagamento",
       descricao:
         "Solicito conferir e regularizar a rubrica de pagamento do grupo de eleitos.",
@@ -470,5 +501,37 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
     });
     novos.push(chamado);
   }
+  return novos;
+}
+
+function exemplosAbertos(atuais: Chamado[]): Chamado[] {
+  const novos: Chamado[] = [];
+  const assuntos = [
+    "Conferência de adicional noturno",
+    "Revisão de desconto previdenciário",
+    "Ajuste de auxílio alimentação",
+  ];
+  assuntos.forEach((assunto, indice) => {
+    if (atuais.some((c) => c.assunto === assunto)) return;
+    novos.push(
+      criar(
+        {
+          ...vazio(),
+          assunto,
+          solicitante: ["Ana Ribeiro", "Carlos Silva", "Mariana Souza"][indice],
+          orgao: "SEPLAG",
+          numeroFolha: "1",
+          nomeFolha: "Folha normal",
+          competencia: "12/2026",
+          escopo: "Toda a folha",
+          descricao: `Solicito verificar os lançamentos da folha: ${assunto}.`,
+          prioridade: PRIORIDADES[indice],
+        },
+        [...atuais, ...novos],
+        "Setorial",
+        new Date(Date.UTC(2026, 11, 4, 12, indice * 10)).toISOString(),
+      ),
+    );
+  });
   return novos;
 }
