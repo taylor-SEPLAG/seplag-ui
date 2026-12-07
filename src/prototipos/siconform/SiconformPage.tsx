@@ -2,6 +2,17 @@ import corujaSiconform from "./coruja-siconform.png";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { PainelGerencial } from "./PainelGerencial";
+import { PaginaInicialSiconform } from "./PaginaInicialSiconform";
+import { CentralNotificacoes, SinoNotificacoes } from "./Notificacoes";
+import { useNotificacoes } from "./useNotificacoes";
+import type { Notificacao } from "./notificationModel";
+import { carregarConsultas, registrarConsulta } from "./homeModel";
+import {
+  atendeFiltrosGerenciais,
+  filtrosDoPainel,
+  filtrosGerenciaisVazios,
+  type FiltrosGerenciais,
+} from "./dashboardModel";
 import { Paginator } from "primereact/paginator";
 import { BotaoSeplag, BotaoVoltarSeplag } from "@componentes/Botao";
 import { BreadcrumbSeplag } from "@componentes/Breadcrumb";
@@ -10,6 +21,9 @@ import { PrototypeSystemPage } from "../PrototiposPage";
 import { SecaoProcessamentoFolha } from "../folhaPagamento/SecaoProcessamentoFolha";
 import {
   ACOES,
+  definirPrioridade,
+  podeAlterarSolicitacao,
+  editarSolicitacao,
   PRIORIDADES,
   normalizarPrioridade,
   USUARIO_SICONFORM_LOGADO,
@@ -35,16 +49,99 @@ const formularioInicial = (): DadosChamado => ({
   solicitante: USUARIO_SICONFORM_LOGADO.nome,
 });
 
+const apresentacaoAcoes = {
+  mensagem: {
+    icone: "pi pi-comments",
+    cor: "azul",
+    descricao: "Adicionar uma interação sem alterar o fluxo da solicitação.",
+    label: "Mensagem",
+    placeholder: "Escreva a mensagem...",
+  },
+  complementar: {
+    icone: "pi pi-envelope",
+    cor: "laranja",
+    descricao: "Solicitar novas informações ao responsável.",
+    label: "Solicitação de complemento",
+    placeholder:
+      "Informe quais informações ou documentos devem ser complementados...",
+  },
+  encaminhar: {
+    icone: "pi pi-arrow-right",
+    cor: "violeta",
+    descricao: "Transferir a solicitação para a área de Folha.",
+    label: "Orientação para a Folha",
+    placeholder: "Informe as orientações para o encaminhamento...",
+  },
+  devolver: {
+    icone: "pi pi-replay",
+    cor: "laranja",
+    descricao: "Devolver o ajuste para revisão pela Folha de Pagamento.",
+    label: "Orientação para a Folha",
+    placeholder: "Informe o que deve ser revisto pela Folha...",
+  },
+  concluir: {
+    icone: "pi pi-check",
+    cor: "verde",
+    descricao: "Finalizar o atendimento da solicitação.",
+    label: "Considerações finais",
+    placeholder: "Registre as considerações finais da solicitação...",
+  },
+  analisar: {
+    icone: "pi pi-clipboard",
+    cor: "azul",
+    descricao: "Iniciar a análise da solicitação pela Conformidade.",
+    label: "Mensagem / Parecer",
+    placeholder: "Informe uma observação, se necessário...",
+  },
+  responder: {
+    icone: "pi pi-file-edit",
+    cor: "azul",
+    descricao: "Enviar as informações complementares solicitadas.",
+    label: "Parecer do Ajuste",
+    placeholder: "Informe as informações e os documentos complementares...",
+  },
+  atender: {
+    icone: "pi pi-cog",
+    cor: "violeta",
+    descricao: "Iniciar o atendimento pela Folha de Pagamento.",
+    label: "Mensagem / Parecer",
+    placeholder: "Informe as orientações para o atendimento...",
+  },
+  validar: {
+    icone: "pi pi-check-circle",
+    cor: "verde",
+    descricao: "Enviar o resultado à Conformidade para validação.",
+    label: "Parecer da Folha",
+    placeholder: "Informe o resultado do ajuste realizado...",
+  },
+  cancelar: {
+    icone: "pi pi-times",
+    cor: "vermelho",
+    descricao: "Cancelar a solicitação e encerrar seu fluxo.",
+    label: "Justificativa do cancelamento",
+    placeholder: "Informe o motivo do cancelamento...",
+  },
+} as const;
+
 const menu = [
   {
-    label: "Painel gerencial",
-    icon: "pi pi-chart-bar",
-    to: "/prototipos/siconform",
+    label: "Página Inicial",
+    icon: "pi pi-home",
+    to: "/prototipos/siconform/inicio",
     visibleOnMenu: true,
     visibleOnRouter: true,
   },
   {
-    label: "Solicitações da Conformidade",
+    label: "Painel gerencial",
+    icon: "pi pi-chart-bar",
+    to: "/prototipos/siconform",
+    activeRoutes: ["/prototipos/conformidade"],
+    exact: true,
+    visibleOnMenu: true,
+    visibleOnRouter: true,
+  },
+  {
+    label: "Gestão de Solicitações",
     icon: "pi pi-comments",
     to: "/prototipos/siconform/chamados",
     visibleOnMenu: true,
@@ -111,7 +208,7 @@ function Situacao({ chamado }: { chamado: Chamado }) {
     chamado.situacao === "Concluido"
       ? "sucesso"
       : chamado.situacao === "Cancelado"
-        ? "neutro"
+        ? "perigo"
         : chamado.situacao === "Aguardando Setorial"
           ? "alerta"
           : "azul";
@@ -119,6 +216,8 @@ function Situacao({ chamado }: { chamado: Chamado }) {
 }
 function PrioridadeTag({ valor }: { valor: string }) {
   const prioridade = normalizarPrioridade(valor);
+  if (!prioridade)
+    return <span className="sc-tag sc-tag--neutro">A definir</span>;
   return (
     <span
       className={`sc-tag sc-tag-prioridade--${prioridade.toLowerCase().replace("é", "e")}`}
@@ -158,12 +257,17 @@ function Pareceres({ chamado }: { chamado: Chamado }) {
   const areas: Area[] =
     chamado.situacao === "Aguardando Setorial"
       ? ["Setorial"]
-      : ["Encaminhado a Folha", "Em Atendimento", "Concluido"].includes(
-            chamado.situacao,
-          )
+      : [
+            "Encaminhado a Folha",
+            "Em Atendimento",
+            "Corrigido",
+            "Concluido",
+          ].includes(chamado.situacao)
         ? [
             "Conformidade",
-            ...(["Em Atendimento", "Concluido"].includes(chamado.situacao)
+            ...(["Em Atendimento", "Corrigido", "Concluido"].includes(
+              chamado.situacao,
+            )
               ? ["Folha de Pagamento" as Area]
               : []),
           ]
@@ -235,12 +339,29 @@ function Arquivos({
   );
 }
 
-export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
+export function SiconformPage({
+  painel = false,
+  inicio = false,
+  notificacoes = false,
+}: { painel?: boolean; inicio?: boolean; notificacoes?: boolean } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const [parametros] = useSearchParams();
+  const [parametros, setParametros] = useSearchParams();
   const [inicial] = useState(carregar);
   const [chamados, setChamados] = useState(inicial.chamados);
+  useEffect(() => {
+    const atualizar = (evento: StorageEvent) => {
+      if (evento.key === "sigep.siconform.chamados.v1") {
+        const atuais = carregar();
+        if (!atuais.erro) setChamados(atuais.chamados);
+      }
+    };
+    window.addEventListener("storage", atualizar);
+    return () => window.removeEventListener("storage", atualizar);
+  }, []);
+  const [consultas, setConsultas] = useState(() =>
+    carregarConsultas(USUARIO_SICONFORM_LOGADO.nome),
+  );
   const [area, setArea] = useState<Area>(() => {
     try {
       const salva = sessionStorage.getItem("sigep.siconform.area") as Area;
@@ -257,14 +378,28 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
     }
   }, [area]);
   const [tela, setTela] = useState<"lista" | "novo" | "detalhe">("lista");
+  const caixaNotificacoes = useNotificacoes(chamados, area);
   const [id, setId] = useState<string>();
+  const [somenteConsulta, setSomenteConsulta] = useState(false);
+  const [editandoId, setEditandoId] = useState<string>();
+  const [excluirId, setExcluirId] = useState<string>();
   const [historicoId, setHistoricoId] = useState<string>();
   const registroHistorico = chamados.find((item) => item.id === historicoId);
   useEffect(() => {
-    setTela("lista");
-    setId(undefined);
+    const consultaId = new URLSearchParams(location.search).get("consulta");
+    if (consultaId && chamados.some((item) => item.id === consultaId)) {
+      setTela("detalhe");
+      setId(consultaId);
+      setSomenteConsulta(true);
+    } else {
+      setTela("lista");
+      setId(undefined);
+    }
   }, [location.key]);
   const [form, setForm] = useState<DadosChamado>(formularioInicial);
+  const [destinoAbertura, setDestinoAbertura] = useState<
+    "Setorial" | "Folha de Pagamento"
+  >("Folha de Pagamento");
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState(parametros.get("situacao") ?? "");
   const [responsavel, setResponsavel] = useState(
@@ -274,12 +409,39 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
     parametros.get("andamento") === "1",
   );
   const [minhaArea, setMinhaArea] = useState(false);
+  const [filtrosGerenciaisAbertos, setFiltrosGerenciaisAbertos] =
+    useState(true);
+  const [filtrosGerenciais, setFiltrosGerenciais] = useState(() =>
+    filtrosDoPainel(parametros),
+  );
   const [pagina, setPagina] = useState(0);
   const [tamanho, setTamanho] = useState(10);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    setSituacao(query.get("situacao") ?? "");
+    setResponsavel(query.get("responsavel") ?? "");
+    setSoAndamento(query.get("andamento") === "1");
+    setFiltrosGerenciais(filtrosDoPainel(query));
+    setPagina(0);
+  }, [location.search]);
+  const alterarFiltroGerencial = <K extends keyof FiltrosGerenciais>(
+    nome: K,
+    valor: FiltrosGerenciais[K],
+  ) => {
+    setFiltrosGerenciais((atuais) => ({
+      ...atuais,
+      [nome]: valor,
+      ...(nome === "minhas" && !valor ? { incluirArea: "" } : {}),
+    }));
+    setPagina(0);
+  };
   const [feedback, setFeedback] = useState("");
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
+  const [prioridadeAnalise, setPrioridadeAnalise] =
+    useState<DadosChamado["prioridade"]>("");
   const [acao, setAcao] = useState<Acao | "">("");
+  const apresentacaoAcao = apresentacaoAcoes[acao || "mensagem"];
   const [anexos, setAnexos] = useState<Anexo[]>([]);
   const [lendo, setLendo] = useState(false);
   const [confirmarSaida, setConfirmarSaida] = useState(false);
@@ -303,15 +465,26 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
     }
   };
   const limparComposicao = () => {
+    setDestinoAbertura("Folha de Pagamento");
     setErro("");
     setMensagem("");
     setAnexos([]);
     setAcao("");
   };
-  const abrir = (item: Chamado) => {
+  const abrir = (
+    item: Chamado,
+    consulta = true,
+    acaoInicial: Acao | "" = "",
+  ) => {
+    setSomenteConsulta(consulta);
+    setConsultas(
+      registrarConsulta(consultas, item.id, USUARIO_SICONFORM_LOGADO.nome),
+    );
+    setPrioridadeAnalise(item.prioridade);
     setId(item.id);
     setTela("detalhe");
     limparComposicao();
+    setAcao(acaoInicial);
     setFeedback("");
   };
   const voltar = () => {
@@ -321,6 +494,8 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
           ([chave, valor]) =>
             valor !== formularioInicial()[chave as keyof DadosChamado],
         ) ||
+          (area === "Conformidade" &&
+            destinoAbertura !== "Folha de Pagamento") ||
           anexos.length)) ||
       mensagem.trim() ||
       anexos.length
@@ -408,20 +583,53 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   const criarChamado = (e: FormEvent) => {
     e.preventDefault();
     try {
+      if (editandoId) {
+        const atual = chamados.find((item) => item.id === editandoId);
+        if (!atual) throw new Error("Solicitação não encontrada.");
+        const atualizado = editarSolicitacao(
+          atual,
+          { ...form, solicitante: atual.solicitante },
+          area,
+          anexos,
+        );
+        if (
+          gravar(
+            chamados.map((item) =>
+              item.id === atualizado.id ? atualizado : item,
+            ),
+          )
+        ) {
+          setEditandoId(undefined);
+          setEditandoId(undefined);
+          setForm(formularioInicial());
+          setAnexos([]);
+          setId(atualizado.id);
+          setTela("detalhe");
+          setFeedback("Solicitação atualizada.");
+        }
+        return;
+      }
       const novo = criar(
-        { ...form, solicitante: USUARIO_SICONFORM_LOGADO.nome },
+        {
+          ...form,
+          prioridade: area === "Conformidade" ? form.prioridade : "",
+          solicitante: USUARIO_SICONFORM_LOGADO.nome,
+        },
         chamados,
         area,
         undefined,
         anexos,
+        destinoAbertura,
       );
       if (gravar([novo, ...chamados])) {
+        setEditandoId(undefined);
         setForm(formularioInicial());
         setAnexos([]);
         setId(novo.id);
         setTela("detalhe");
+        setSomenteConsulta(false);
         setFeedback(
-          `Solicitação ${novo.protocolo} enviada para a Conformidade.`,
+          `Solicitação ${novo.protocolo} enviada para a ${novo.responsavel}.`,
         );
       }
     } catch (e) {
@@ -434,10 +642,18 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   };
   const registrar = (e: FormEvent) => {
     e.preventDefault();
-    if (!chamado) return;
+    if (!chamado || somenteConsulta) return;
+    if (!acao && area !== chamado.responsavel) {
+      setErro(
+        "Somente a área responsável atual pode registrar mensagens nesta solicitação.",
+      );
+      return;
+    }
     try {
       const atualizado = movimentar(
-        chamado,
+        area === "Conformidade"
+          ? definirPrioridade(chamado, prioridadeAnalise, area)
+          : chamado,
         area,
         USUARIO_SICONFORM_LOGADO.nome,
         mensagem,
@@ -468,6 +684,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   };
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const filtrados = chamados
+    .filter((item) => atendeFiltrosGerenciais(item, filtrosGerenciais))
     .filter((item) => !soAndamento || !encerrado(item))
     .filter(
       (item) =>
@@ -492,13 +709,44 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
   const primeira =
     Math.min(pagina, Math.max(0, Math.ceil(filtrados.length / tamanho) - 1)) *
     tamanho;
+  const abrirNotificacao = (item: Notificacao) => {
+    if (!chamados.some((chamado) => chamado.id === item.chamadoId)) {
+      setErro("Esta solicitação não está mais disponível para consulta.");
+      return;
+    }
+    caixaNotificacoes.marcar(item.id, true);
+    navigate(
+      `/prototipos/siconform/chamados?consulta=${encodeURIComponent(item.chamadoId)}`,
+    );
+  };
   return (
     <PrototypeSystemPage
-      nomeSistema="SICONFORM"
+      nomeSistema="SICONFORME"
       nomeApresentacao={USUARIO_SICONFORM_LOGADO.nome}
       avatarSrc={corujaSiconform}
       ambienteSistema="Protótipo"
-      menuItems={menu}
+      menuItems={[
+        ...menu,
+        {
+          label: "Notificações",
+          icon: "pi pi-bell",
+          to: "/prototipos/siconform/notificacoes",
+          visibleOnMenu: true,
+          visibleOnRouter: true,
+          badge:
+            caixaNotificacoes.naoLidas > 0 ? (
+              <span
+                className="sc-menu-notificacoes-contador"
+                aria-label={`${caixaNotificacoes.naoLidas} não lidas`}
+              >
+                {caixaNotificacoes.naoLidas}
+              </span>
+            ) : undefined,
+        },
+      ]}
+      topbarNotificationControl={
+        <SinoNotificacoes caixa={caixaNotificacoes} abrir={abrirNotificacao} />
+      }
       topbarContextControl={
         <div className="sc-topbar-area">
           <Campo titulo="Área de atuação">
@@ -520,34 +768,42 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
         </div>
       }
     >
-      <main className={`sc-portal${!painel ? " sc-portal--solicitacoes" : ""}`}>
-        <BreadcrumbSeplag
-          divided
-          homeTo="/"
-          items={[
-            { label: "SICONFORM", to: "/prototipos/siconform" },
-            {
-              label:
-                tela === "novo"
-                  ? "Nova solicitação"
-                  : tela === "detalhe"
-                    ? (chamado?.protocolo ?? "Solicitação")
-                    : painel
-                      ? "Painel gerencial"
-                      : "Solicitações da Conformidade",
-            },
-          ]}
-        />
+      <main
+        className={`sc-portal${inicio && tela === "lista" ? " sc-home-portal" : !painel ? " sc-portal--solicitacoes" : ""}`}
+      >
+        {!(inicio && tela === "lista") && (
+          <BreadcrumbSeplag
+            divided
+            homeTo="/"
+            items={[
+              { label: "SICONFORM", to: "/prototipos/siconform/inicio" },
+              {
+                label:
+                  tela === "novo"
+                    ? "Nova solicitação"
+                    : tela === "detalhe"
+                      ? (chamado?.protocolo ?? "Solicitação")
+                      : inicio
+                        ? "Página Inicial"
+                        : notificacoes
+                          ? "Notificações"
+                          : painel
+                            ? "Painel gerencial"
+                            : "Solicitações da Conformidade",
+              },
+            ]}
+          />
+        )}
         {painel && tela === "lista" && (
-          <>
+          <div className="sc-dash-contexto">
             <header className="sc-cabecalho">
               <div className="sc-titulo">
                 <span className="sc-icone">
                   <i className="pi pi-comments" aria-hidden="true" />
                 </span>
                 <div>
-                  <h1>SICONFORM</h1>
-                  <p>Portal de solicitações da Conformidade</p>
+                  <h1>SICONFORME</h1>
+                  <p>Portal de Solicitações de Ajustes da Folha</p>
                 </div>
               </div>
             </header>
@@ -567,7 +823,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
               </span>
               <small>Abertura, análise e atendimento em um só lugar.</small>
             </div>
-          </>
+          </div>
         )}
         {(erro || inicial.erro) && (
           <div className="sc-aviso sc-aviso--erro" role="alert">
@@ -589,14 +845,39 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
             historico={(item) => setHistoricoId(item.id)}
             podeGravar={podeGravar}
             novo={() => {
+              setEditandoId(undefined);
               setForm(formularioInicial());
               limparComposicao();
               setFeedback("");
+              setSomenteConsulta(false);
               setTela("novo");
             }}
           />
         )}
-        {tela === "lista" && !painel && (
+        {tela === "lista" && inicio && (
+          <PaginaInicialSiconform
+            chamados={chamados}
+            area={area}
+            consultas={consultas}
+            abrir={abrir}
+            podeGravar={podeGravar}
+            novo={() => {
+              setEditandoId(undefined);
+              setForm(formularioInicial());
+              limparComposicao();
+              setFeedback("");
+              setSomenteConsulta(false);
+              setTela("novo");
+            }}
+          />
+        )}
+        {tela === "lista" && notificacoes && (
+          <CentralNotificacoes
+            caixa={caixaNotificacoes}
+            abrir={abrirNotificacao}
+          />
+        )}
+        {tela === "lista" && !painel && !inicio && !notificacoes && (
           <>
             <div className="sc-resumos">
               {[
@@ -636,7 +917,7 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
             <section className="sc-painel">
               <div className="sc-toolbar">
                 <div>
-                  <h2>Solicitações</h2>
+                  <h2>Solicitações de Ajustes da Folha</h2>
                   <p>
                     Abra solicitações de ajustes da folha de pagamento e
                     acompanhe os retornos das áreas responsáveis.
@@ -648,9 +929,11 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                     icon="pi pi-plus"
                     disabled={!podeGravar}
                     onClick={() => {
+                      setEditandoId(undefined);
                       setForm(formularioInicial());
                       limparComposicao();
                       setFeedback("");
+                      setSomenteConsulta(false);
                       setTela("novo");
                     }}
                   />
@@ -704,10 +987,149 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                     setResponsavel("");
                     setMinhaArea(false);
                     setSoAndamento(false);
+                    setFiltrosGerenciais({ ...filtrosGerenciaisVazios });
+                    setParametros({}, { replace: true });
                     setPagina(0);
                   }}
                 />
               </div>
+              <section
+                className="sc-filtros-gerenciais"
+                aria-labelledby="sc-filtros-gerenciais-titulo"
+              >
+                <div className="sc-filtros-gerenciais-titulo">
+                  <h3 id="sc-filtros-gerenciais-titulo">
+                    <i className="pi pi-filter" aria-hidden="true" />
+                    Filtros gerenciais
+                  </h3>
+                  {Object.values(filtrosGerenciais).some(Boolean) && (
+                    <span>Filtros ativos</span>
+                  )}
+                  <button
+                    type="button"
+                    className="sc-filtros-gerenciais-alternar"
+                    aria-expanded={filtrosGerenciaisAbertos}
+                    aria-controls="sc-filtros-gerenciais-campos"
+                    onClick={() =>
+                      setFiltrosGerenciaisAbertos((abertos) => !abertos)
+                    }
+                  >
+                    <i
+                      className={
+                        filtrosGerenciaisAbertos
+                          ? "pi pi-chevron-up"
+                          : "pi pi-chevron-down"
+                      }
+                      aria-hidden="true"
+                    />
+                    {filtrosGerenciaisAbertos
+                      ? "Recolher filtros"
+                      : "Expandir filtros"}
+                  </button>
+                </div>
+                <div
+                  id="sc-filtros-gerenciais-campos"
+                  className="sc-filtros-gerenciais-campos"
+                  hidden={!filtrosGerenciaisAbertos}
+                >
+                  <Campo titulo="Prioridade">
+                    <select
+                      value={filtrosGerenciais.prioridade}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("prioridade", e.target.value)
+                      }
+                    >
+                      <option value="">Todas</option>
+                      {PRIORIDADES.map((p) => (
+                        <option key={p}>{p}</option>
+                      ))}
+                      <option value="pendente">A definir</option>
+                    </select>
+                  </Campo>
+                  <Campo titulo="Competência">
+                    <select
+                      value={filtrosGerenciais.competencia}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("competencia", e.target.value)
+                      }
+                    >
+                      <option value="">Todas</option>
+                      {[...new Set(chamados.map((item) => item.competencia))]
+                        .sort((a, b) =>
+                          (b.slice(3) + b.slice(0, 2)).localeCompare(
+                            a.slice(3) + a.slice(0, 2),
+                          ),
+                        )
+                        .map((c) => (
+                          <option key={c}>{c}</option>
+                        ))}
+                    </select>
+                  </Campo>
+                  <Campo titulo="Abrangência">
+                    <select
+                      value={filtrosGerenciais.abrangencia}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("abrangencia", e.target.value)
+                      }
+                    >
+                      <option value="">Todas</option>
+                      {["CPF", "Grupo de eleitos", "Toda a folha"].map((a) => (
+                        <option key={a}>{a}</option>
+                      ))}
+                    </select>
+                  </Campo>
+                  <Campo titulo="Órgão">
+                    <input
+                      value={filtrosGerenciais.orgao}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("orgao", e.target.value)
+                      }
+                      placeholder="Órgão exato"
+                    />
+                  </Campo>
+                  <Campo titulo="Origem">
+                    <select
+                      value={filtrosGerenciais.origem}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("origem", e.target.value)
+                      }
+                    >
+                      <option value="">Todas</option>
+                      <option>Setorial</option>
+                      <option>Conformidade</option>
+                    </select>
+                  </Campo>
+                  <label className="sc-check">
+                    <input
+                      type="checkbox"
+                      checked={filtrosGerenciais.parados}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("parados", e.target.checked)
+                      }
+                    />
+                    Há mais de 5 dias sem movimentação
+                  </label>
+                  <label className="sc-check">
+                    <input
+                      type="checkbox"
+                      checked={filtrosGerenciais.minhas}
+                      onChange={(e) =>
+                        alterarFiltroGerencial("minhas", e.target.checked)
+                      }
+                    />
+                    {USUARIO_SICONFORM_LOGADO.orgao
+                      ? "Minhas solicitações ou do meu órgão"
+                      : "Minhas solicitações"}
+                  </label>
+                  {filtrosGerenciais.minhas &&
+                    filtrosGerenciais.incluirArea && (
+                      <p className="sc-filtros-relacionadas">
+                        Inclui também os registros sob responsabilidade da área{" "}
+                        {filtrosGerenciais.incluirArea}.
+                      </p>
+                    )}
+                </div>
+              </section>
               <div className="sc-lista-topo">
                 {soAndamento && (
                   <span className="sc-tag sc-tag--azul">Em andamento</span>
@@ -773,53 +1195,128 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                             <PrioridadeTag valor={item.prioridade} />
                           </td>
                           <td>
-                            <BotaoSeplag
-                              icon={
-                                area === "Conformidade" &&
-                                item.situacao === "Aberto"
-                                  ? "pi pi-clipboard"
-                                  : area === "Setorial" &&
-                                      item.situacao === "Aguardando Setorial"
-                                    ? "pi pi-file-edit"
-                                    : "pi pi-eye"
-                              }
-                              style={
-                                area === "Conformidade" &&
-                                item.situacao === "Aberto"
-                                  ? {
-                                      backgroundColor: "#ed6509",
-                                      color: "#fff",
-                                    }
-                                  : area === "Setorial" &&
-                                      item.situacao === "Aguardando Setorial"
-                                    ? {
-                                        backgroundColor: "#ed6509",
-                                        color: "#fff",
+                            <div className="sc-acoes-registro">
+                              <BotaoSeplag
+                                icon="pi pi-eye"
+                                tooltip="Visualizar solicitação"
+                                aria-label={`Abrir ${item.protocolo}`}
+                                onClick={() => abrir(item, true)}
+                              />
+                              {((area === "Conformidade" &&
+                                ["Aberto", "Em Analise", "Corrigido"].includes(
+                                  item.situacao,
+                                )) ||
+                                (area === "Folha de Pagamento" &&
+                                  item.situacao === "Encaminhado a Folha") ||
+                                (area === "Setorial" &&
+                                  item.situacao === "Aguardando Setorial")) && (
+                                <BotaoSeplag
+                                  icon={
+                                    area === "Setorial" &&
+                                    item.situacao === "Aguardando Setorial"
+                                      ? "pi pi-file-edit"
+                                      : "pi pi-clipboard"
+                                  }
+                                  style={{
+                                    backgroundColor: "#ed6509",
+                                    color: "#fff",
+                                  }}
+                                  tooltip={
+                                    area === "Setorial" &&
+                                    item.situacao === "Aguardando Setorial"
+                                      ? "Parecer do Ajuste"
+                                      : "Analisar Solicitação"
+                                  }
+                                  aria-label={`${area === "Setorial" && item.situacao === "Aguardando Setorial" ? "Parecer do Ajuste" : "Analisar Solicitação"} ${item.protocolo}`}
+                                  onClick={() => abrir(item, false)}
+                                />
+                              )}
+
+                              {area === "Setorial" &&
+                                item.situacao === "Aberto" && (
+                                  <>
+                                    <BotaoSeplag
+                                      icon="pi pi-pencil"
+                                      tooltip={
+                                        podeAlterarSolicitacao(item)
+                                          ? "Editar"
+                                          : "Edição indisponível após o início da análise"
                                       }
-                                    : undefined
-                              }
-                              tooltip={
-                                area === "Conformidade" &&
-                                item.situacao === "Aberto"
-                                  ? "Analisar Solicitação"
-                                  : area === "Setorial" &&
-                                      item.situacao === "Aguardando Setorial"
-                                    ? "Parecer do Ajuste"
-                                    : undefined
-                              }
-                              aria-label={`Abrir ${item.protocolo}`}
-                              onClick={() => abrir(item)}
-                            />
-                            <BotaoSeplag
-                              icon="pi pi-history"
-                              style={{
-                                backgroundColor: "#64748b",
-                                color: "#fff",
-                              }}
-                              tooltip="Histórico"
-                              aria-label={`Histórico ${item.protocolo}`}
-                              onClick={() => setHistoricoId(item.id)}
-                            />
+                                      tooltipOptions={{ showOnDisabled: true }}
+                                      aria-label={`Editar ${item.protocolo}`}
+                                      style={{
+                                        backgroundColor: "#f5ad00",
+                                        color: "#fff",
+                                      }}
+                                      disabled={
+                                        !podeGravar ||
+                                        !podeAlterarSolicitacao(item)
+                                      }
+                                      onClick={() => {
+                                        limparComposicao();
+                                        setEditandoId(item.id);
+                                        setForm(
+                                          Object.fromEntries(
+                                            Object.keys(vazio()).map((key) => [
+                                              key,
+                                              item[key as keyof DadosChamado],
+                                            ]),
+                                          ) as unknown as DadosChamado,
+                                        );
+                                        setAnexos(
+                                          item.historico[0]?.anexos ?? [],
+                                        );
+                                        setSomenteConsulta(false);
+                                        setTela("novo");
+                                      }}
+                                    />
+                                    <BotaoSeplag
+                                      icon="pi pi-trash"
+                                      tooltip={
+                                        podeAlterarSolicitacao(item)
+                                          ? "Excluir"
+                                          : "Exclusão indisponível após o início da análise"
+                                      }
+                                      tooltipOptions={{ showOnDisabled: true }}
+                                      aria-label={`Excluir ${item.protocolo}`}
+                                      style={{
+                                        backgroundColor: "#ef4444",
+                                        color: "#fff",
+                                      }}
+                                      disabled={
+                                        !podeGravar ||
+                                        !podeAlterarSolicitacao(item)
+                                      }
+                                      onClick={() => setExcluirId(item.id)}
+                                    />
+                                  </>
+                                )}
+
+                              {area === "Folha de Pagamento" &&
+                                item.situacao === "Em Atendimento" && (
+                                  <BotaoSeplag
+                                    icon="pi pi-verified"
+                                    style={{
+                                      backgroundColor: "#22c55e",
+                                      color: "#fff",
+                                    }}
+                                    tooltip="Continuar Atendimento"
+                                    aria-label={`Continuar Atendimento ${item.protocolo}`}
+                                    onClick={() => abrir(item, false)}
+                                  />
+                                )}
+
+                              <BotaoSeplag
+                                icon="pi pi-history"
+                                style={{
+                                  backgroundColor: "#64748b",
+                                  color: "#fff",
+                                }}
+                                tooltip="Histórico"
+                                aria-label={`Histórico ${item.protocolo}`}
+                                onClick={() => setHistoricoId(item.id)}
+                              />
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -853,10 +1350,13 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
           <form onSubmit={criarChamado} className="sc-formulario">
             <div className="sc-toolbar">
               <div>
-                <h2>Nova solicitação</h2>
+                <h2>
+                  {editandoId ? "Editar solicitação" : "Nova solicitação"}
+                </h2>
                 <p>
-                  Preencha os dados da solicitação e encaminhe para a
-                  Conformidade.
+                  {area === "Conformidade"
+                    ? "Preencha os dados e escolha a área de destino da solicitação."
+                    : "Preencha os dados da solicitação e encaminhe para a Conformidade."}
                 </p>
               </div>
               <span className="sc-nota">* Campos obrigatórios</span>
@@ -891,22 +1391,43 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                     ))}
                   </select>
                 </Campo>
-                <Campo titulo="Prioridade" obrigatorio>
-                  <select
-                    required
-                    value={form.prioridade}
-                    onChange={(e) =>
-                      campo(
-                        "prioridade",
-                        e.target.value as DadosChamado["prioridade"],
-                      )
-                    }
-                  >
-                    {PRIORIDADES.map((p) => (
-                      <option key={p}>{p}</option>
-                    ))}
-                  </select>
-                </Campo>
+                {area === "Conformidade" && (
+                  <Campo titulo="Prioridade" obrigatorio>
+                    <select
+                      required
+                      value={form.prioridade}
+                      onChange={(e) =>
+                        campo(
+                          "prioridade",
+                          e.target.value as DadosChamado["prioridade"],
+                        )
+                      }
+                    >
+                      <option value="">Selecione a prioridade</option>
+                      {PRIORIDADES.map((p) => (
+                        <option key={p}>{p}</option>
+                      ))}
+                    </select>
+                  </Campo>
+                )}
+                {area === "Conformidade" && !editandoId && (
+                  <Campo titulo="Área de destino" obrigatorio>
+                    <select
+                      required
+                      value={destinoAbertura}
+                      onChange={(e) =>
+                        setDestinoAbertura(
+                          e.target.value as "Setorial" | "Folha de Pagamento",
+                        )
+                      }
+                    >
+                      <option value="Setorial">Setorial</option>
+                      <option value="Folha de Pagamento">
+                        Folha de Pagamento
+                      </option>
+                    </select>
+                  </Campo>
+                )}
                 <Campo titulo="Solicitante" obrigatorio>
                   <input
                     required
@@ -957,8 +1478,19 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                   <input
                     required
                     value={form.competencia}
-                    onChange={(e) => campo("competencia", e.target.value)}
+                    onChange={(e) => {
+                      const numeros = e.target.value
+                        .replace(/\D/g, "")
+                        .slice(0, 6);
+                      campo(
+                        "competencia",
+                        numeros.length > 2
+                          ? `${numeros.slice(0, 2)}/${numeros.slice(2)}`
+                          : numeros,
+                      );
+                    }}
                     placeholder="MM/AAAA"
+                    inputMode="numeric"
                     maxLength={7}
                   />
                 </Campo>
@@ -982,7 +1514,21 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                       <input
                         required
                         value={form.cpf}
-                        onChange={(e) => campo("cpf", e.target.value)}
+                        onChange={(e) => {
+                          const numeros = e.target.value
+                            .replace(/\D/g, "")
+                            .slice(0, 11);
+                          campo(
+                            "cpf",
+                            numeros
+                              .replace(/^(\d{3})(\d)/, "$1.$2")
+                              .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+                              .replace(
+                                /(\d{3})\.(\d{3})\.(\d{3})(\d)/,
+                                "$1.$2.$3-$4",
+                              ),
+                          );
+                        }}
                         placeholder="000.000.000-00"
                         maxLength={14}
                         inputMode="numeric"
@@ -1045,7 +1591,15 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
               <BotaoVoltarSeplag label="Cancelar" onClick={voltar} />
               <BotaoSeplag
                 type="submit"
-                label="Enviar à Conformidade"
+                label={
+                  editandoId
+                    ? "Salvar alterações"
+                    : area === "Conformidade"
+                      ? destinoAbertura === "Setorial"
+                        ? "Enviar à Setorial"
+                        : "Enviar à Folha"
+                      : "Enviar à Conformidade"
+                }
                 icon="pi pi-send"
                 disabled={
                   !podeGravar ||
@@ -1075,7 +1629,10 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
               <dl className="sc-dados">
                 {[
                   ["Tipo", chamado.tipo],
-                  ["Prioridade", normalizarPrioridade(chamado.prioridade)],
+                  [
+                    "Prioridade",
+                    normalizarPrioridade(chamado.prioridade) || "A definir",
+                  ],
                   ["Área responsável", chamado.responsavel],
                   ["Órgão/Entidade", chamado.orgao],
                   ["Número da folha", chamado.numeroFolha],
@@ -1105,14 +1662,17 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
             </SecaoProcessamentoFolha>
 
             <Pareceres chamado={chamado} />
-            {!encerrado(chamado) &&
+            {!somenteConsulta &&
+            !encerrado(chamado) &&
+            (area === chamado.responsavel ||
+              acoesPermitidas(chamado, area).length > 0) &&
             (area !== "Setorial" ||
               ["Aberto", "Aguardando Setorial"].includes(chamado.situacao)) ? (
               <form onSubmit={registrar}>
                 <SecaoProcessamentoFolha
                   titulo="Responder ou movimentar solicitação"
                   icone="pi pi-reply"
-                  descricao={`Atuação atual: ${area}. Próxima área responsável: ${chamado.responsavel}.`}
+                  descricao={`Atuação atual: ${area} · Próxima área responsável: ${chamado.responsavel}.`}
                 >
                   <div className="sc-grid">
                     <Campo titulo="Responsável pela Análise" obrigatorio>
@@ -1126,21 +1686,79 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                         placeholder="Identifique o responsável pela interação"
                       />
                     </Campo>
-                    <Campo titulo="Ação">
-                      <select
-                        value={acao}
-                        onChange={(e) => setAcao(e.target.value as Acao | "")}
-                      >
-                        <option value="">Registrar mensagem</option>
-                        {acoesPermitidas(chamado, area).map((a) => (
-                          <option key={a} value={a}>
-                            {ACOES[a].rotulo}
-                          </option>
-                        ))}
-                      </select>
-                    </Campo>
+                    {area === "Conformidade" && (
+                      <Campo titulo="Prioridade" obrigatorio>
+                        <select
+                          required
+                          value={prioridadeAnalise}
+                          onChange={(e) =>
+                            setPrioridadeAnalise(
+                              e.target.value as DadosChamado["prioridade"],
+                            )
+                          }
+                        >
+                          <option value="">Selecione a prioridade</option>
+                          {PRIORIDADES.map((p) => (
+                            <option key={p}>{p}</option>
+                          ))}
+                        </select>
+                      </Campo>
+                    )}
+                    <fieldset className="sc-escolha-acoes sc-amplo">
+                      <legend>
+                        O que deseja fazer?
+                        <span className="sc-obrigatorio"> *</span>
+                      </legend>
+                      <div className="sc-cards-acoes">
+                        {(
+                          ["", ...acoesPermitidas(chamado, area)] as (
+                            Acao | ""
+                          )[]
+                        )
+                          .filter(
+                            (opcao) =>
+                              opcao !== "" || area === chamado.responsavel,
+                          )
+                          .map((opcao) => {
+                            const visual =
+                              apresentacaoAcoes[opcao || "mensagem"];
+                            const titulo = opcao
+                              ? ACOES[opcao].rotulo
+                              : "Registrar mensagem";
+                            return (
+                              <label
+                                key={opcao || "mensagem"}
+                                className={`sc-card-acao${acao === opcao ? " sc-card-acao--selecionado" : ""}`}
+                              >
+                                <input
+                                  type="radio"
+                                  name="acao-solicitacao"
+                                  value={opcao}
+                                  checked={acao === opcao}
+                                  onChange={() => setAcao(opcao)}
+                                  aria-label={titulo}
+                                />
+                                <i
+                                  className={`${visual.icone} sc-card-acao-icone sc-card-acao-icone--${visual.cor}`}
+                                  aria-hidden="true"
+                                />
+                                <strong>{titulo}</strong>
+                                <span className="sc-card-acao-descricao">
+                                  {visual.descricao}
+                                </span>
+                                {acao === opcao && (
+                                  <i
+                                    className="pi pi-check-circle sc-card-acao-check"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </label>
+                            );
+                          })}
+                      </div>
+                    </fieldset>
                     <Campo
-                      titulo="Mensagem / Parecer"
+                      titulo={apresentacaoAcao.label}
                       obrigatorio={acao !== "analisar"}
                       amplo
                     >
@@ -1150,17 +1768,28 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
                         value={mensagem}
                         onChange={(e) => setMensagem(e.target.value)}
                         maxLength={5000}
-                        placeholder="Informe a análise, orientação ou complemento da solicitação."
+                        placeholder={apresentacaoAcao.placeholder}
                       />
                     </Campo>
                   </div>
+                  <small className="sc-contador" aria-live="polite">
+                    {mensagem.length.toLocaleString("pt-BR")}/5.000
+                  </small>
                   {upload}
                   <div className="sc-acoes">
                     <BotaoSeplag
                       type="submit"
-                      label={acao ? ACOES[acao].rotulo : "Registrar mensagem"}
+                      label={
+                        acao
+                          ? ACOES[acao].rotulo
+                          : area === chamado.responsavel
+                            ? "Registrar mensagem"
+                            : "Selecione uma ação"
+                      }
                       icon="pi pi-send"
-                      disabled={!podeGravar}
+                      disabled={
+                        !podeGravar || (!acao && area !== chamado.responsavel)
+                      }
                     />
                   </div>
                 </SecaoProcessamentoFolha>
@@ -1203,19 +1832,59 @@ export function SiconformPage({ painel = false }: { painel?: boolean } = {}) {
           )}
         </ModalSeplag>
         <ModalSeplag
+          visible={Boolean(excluirId)}
+          titulo="Excluir solicitação?"
+          fechar={() => setExcluirId(undefined)}
+          labelFechar="Manter solicitação"
+          labelAcao="Excluir"
+          iconAcao="pi pi-trash"
+          tamanho="480px"
+          funcAcao={() => {
+            const item = chamados.find((c) => c.id === excluirId);
+            if (area !== "Setorial" || !item || !podeAlterarSolicitacao(item)) {
+              setErro("Esta solicitação não pode ser excluída.");
+              setExcluirId(undefined);
+              return;
+            }
+            if (gravar(chamados.filter((c) => c.id !== excluirId))) {
+              setExcluirId(undefined);
+              setFeedback("Solicitação excluída.");
+            }
+          }}
+        >
+          <p>A solicitação será removida. Deseja continuar?</p>
+        </ModalSeplag>
+        <ModalSeplag
           visible={confirmarSaida}
           titulo="Descartar alterações?"
           fechar={() => setConfirmarSaida(false)}
           labelFechar="Continuar preenchendo"
           labelAcao="Descartar e voltar"
           iconAcao="pi pi-trash"
-          tamanho="480px"
-          funcAcao={() => {
-            setConfirmarSaida(false);
-            setForm(formularioInicial());
-            limparComposicao();
-            setTela("lista");
-          }}
+          tamanho="min(600px, 94vw)"
+          customFooter={
+            <div className="sc-confirmacao-acoes">
+              <BotaoVoltarSeplag
+                label="Continuar preenchendo"
+                icon="pi pi-times"
+                onClick={() => setConfirmarSaida(false)}
+              />
+              <BotaoSeplag
+                variant="save"
+                raised
+                autoFocus
+                label="Descartar e voltar"
+                icon="pi pi-trash"
+                onClick={() => {
+                  setConfirmarSaida(false);
+                  setEditandoId(undefined);
+                  setForm(formularioInicial());
+                  limparComposicao();
+                  setTela("lista");
+                }}
+              />
+            </div>
+          }
         >
           <p>As informações ainda não enviadas serão descartadas.</p>
         </ModalSeplag>

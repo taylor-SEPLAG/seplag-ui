@@ -37,7 +37,7 @@ const AppSubmenuItemSeplag = ({
     'aria-expanded': item.items?.length ? active && !navigation.collapsed : undefined,
   } : {};
 
-  const isRouteActive = (target?: string) => {
+  const isRouteActive = (target?: string, exact = false) => {
     if (!target || target === "#") {
       return false;
     }
@@ -81,7 +81,7 @@ const AppSubmenuItemSeplag = ({
 
     return (
       currentPath === targetPath ||
-      currentPath.startsWith(`${targetPath}/`) ||
+      (!exact && currentPath.startsWith(`${targetPath}/`)) ||
       toRoutePattern(targetPath).test(currentPath)
     );
   };
@@ -108,6 +108,7 @@ const AppSubmenuItemSeplag = ({
       <>
         <i className={item.icon}></i>
         <span style={item.disabled ? { textDecoration: "line-through", opacity: 0.65 } : undefined}>{item.label}</span>
+        {item.badge}
         {submenuIcon}
       </>
     );
@@ -116,7 +117,7 @@ const AppSubmenuItemSeplag = ({
   const renderLink = (item: IMenuSeplag) => {
     const content = renderLinkContent(item);
     const isActiveRoute =
-      isRouteActive(item.to) || item.activeRoutes?.some(isRouteActive) === true;
+      isRouteActive(item.to, item.exact) || item.activeRoutes?.some(target => isRouteActive(target, item.exact)) === true;
     const linkClassName = [
       isActiveRoute ? "active-route" : "",
       active && item.to ? "active-menuitem-routerlink" : "",

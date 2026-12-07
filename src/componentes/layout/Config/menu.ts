@@ -5,11 +5,13 @@ export interface IMenuSeplag {
   nameRef?: string | null
   to?: string
   activeRoutes?: string[]
+  exact?: boolean
   url?: string
   component?: React.ReactNode
   visibleOnRouter?: boolean
   visibleOnMenu?: boolean
   badgeStyleClass?: string
+  badge?: React.ReactNode
   permissionKeys?: string[] | null
   disabled?: boolean
 }

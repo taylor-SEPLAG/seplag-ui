@@ -6,7 +6,7 @@ import { SiconformLoginPage } from "./SiconformLoginPage";
 
 afterEach(cleanup);
 
-it("permite mostrar a senha e acessar o painel pelo login demonstrativo", () => {
+it("permite mostrar a senha e acessar a home pelo login demonstrativo", () => {
   render(
     <MemoryRouter initialEntries={["/prototipos/siconform/login"]}>
       <Routes>
@@ -15,8 +15,8 @@ it("permite mostrar a senha e acessar o painel pelo login demonstrativo", () => 
           element={<SiconformLoginPage />}
         />
         <Route
-          path="/prototipos/siconform"
-          element={<h1>Painel gerencial</h1>}
+          path="/prototipos/siconform/inicio"
+          element={<h1>Página Inicial</h1>}
         />
       </Routes>
     </MemoryRouter>,
@@ -31,7 +31,5 @@ it("permite mostrar a senha e acessar o painel pelo login demonstrativo", () => 
   fireEvent.change(usuario, { target: { value: "demonstracao" } });
   fireEvent.change(senha, { target: { value: "ficticia" } });
   fireEvent.click(screen.getByRole("button", { name: "Entrar" }));
-  expect(
-    screen.getByRole("heading", { name: "Painel gerencial" }),
-  ).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Página Inicial" })).toBeTruthy();
 });

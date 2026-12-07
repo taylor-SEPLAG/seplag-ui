@@ -1,17 +1,120 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { BotaoSeplag } from "@componentes/Botao";
 import {
-  PRIORIDADES,
-  normalizarPrioridade,
+  dadosGerenciais,
+  dataMovimentacao,
+  percentual,
+  semMovimentacao,
+  type GrupoGerencial,
+} from "./dashboardModel";
+import {
   AREAS,
+  PRIORIDADES,
   SITUACOES,
   encerrado,
   type Area,
+  type Acao,
   type Chamado,
 } from "./model";
 
-const destino = (campo: string, valor: string) =>
-  `/prototipos/siconform/chamados?${campo}=${encodeURIComponent(valor)}`;
+const listagem = "/prototipos/siconform/chamados";
+const destino = (filtros: Record<string, string>) =>
+  `${listagem}?${new URLSearchParams(filtros)}`;
+const quantidadeTexto = (n: number) =>
+  `${n} ${n === 1 ? "solicitação" : "solicitações"}`;
+
+function TituloPainel({
+  titulo,
+  descricao,
+  icone,
+}: {
+  titulo: string;
+  descricao: string;
+  icone: string;
+}) {
+  return (
+    <header className="sc-dash-titulo">
+      <i className={icone} aria-hidden="true" />
+      <div>
+        <h2>{titulo}</h2>
+        {descricao && <p>{descricao}</p>}
+      </div>
+    </header>
+  );
+}
+
+function Distribuicao({
+  titulo,
+  descricao,
+  coluna,
+  grupos,
+  total,
+  icone,
+  destinoGrupo,
+}: {
+  titulo: string;
+  descricao: string;
+  coluna: string;
+  grupos: GrupoGerencial[];
+  total: number;
+  icone: string;
+  destinoGrupo: (nome: string) => string;
+}) {
+  return (
+    <section className="sc-dash-bloco" aria-label={titulo}>
+      <TituloPainel titulo={titulo} descricao={descricao} icone={icone} />
+      {grupos.length ? (
+        <div className="sc-dash-distribuicao-scroll">
+          <table className="sc-dash-distribuicao" aria-label={titulo}>
+            <colgroup>
+              <col style={{ width: "34%" }} />
+              <col style={{ width: "36%" }} />
+              <col style={{ width: "12%" }} />
+              <col style={{ width: "18%" }} />
+            </colgroup>
+            <thead className="sc-dash-sr">
+              <tr>
+                <th scope="col">{coluna}</th>
+                <th scope="col">Distribuição</th>
+                <th scope="col">Quantidade</th>
+                <th scope="col">Percentual</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grupos.map((grupo) => (
+                <tr key={grupo.nome}>
+                  <th scope="row">
+                    <Link to={destinoGrupo(grupo.nome)}>{grupo.nome}</Link>
+                  </th>
+                  <td>
+                    <div className="sc-barra" aria-hidden="true">
+                      <span
+                        style={{
+                          width: percentual(grupo.quantidade, total).replace(
+                            ",",
+                            ".",
+                          ),
+                        }}
+                      />
+                    </div>
+                  </td>
+                  <td>
+                    <strong>{grupo.quantidade}</strong>
+                  </td>
+                  <td>{percentual(grupo.quantidade, total)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="sc-dash-vazio">Nenhuma solicitação para exibir.</p>
+      )}
+    </section>
+  );
+}
+
 export function PainelGerencial({
   chamados,
   area,
@@ -22,12 +125,31 @@ export function PainelGerencial({
 }: {
   chamados: Chamado[];
   area: Area;
-  abrir: (chamado: Chamado) => void;
+  abrir: (
+    chamado: Chamado,
+    consulta?: boolean,
+    acaoInicial?: Acao | "",
+  ) => void;
   historico: (chamado: Chamado) => void;
   novo: () => void;
   podeGravar: boolean;
 }) {
-  const andamento = chamados.filter((c) => !encerrado(c));
+  const atualizadoEm = useMemo(() => new Date(), [chamados]);
+  const gerencial = dadosGerenciais(chamados);
+  const andamento = chamados.filter((item) => !encerrado(item));
+  const concluidas = chamados.filter(
+    (item) => item.situacao === "Concluido",
+  ).length;
+  const altas = andamento.filter((item) => item.prioridade === "Alta").length;
+  const parados = chamados.filter((item) =>
+    semMovimentacao(item, atualizadoEm.getTime()),
+  ).length;
+  const aguardando = andamento.filter(
+    (item) => item.situacao === "Aguardando Setorial",
+  ).length;
+  const pendentesPrioridade = andamento.filter(
+    (item) => !item.prioridade,
+  ).length;
   const recentes = [...chamados]
     .sort((a, b) => b.atualizadoEm.localeCompare(a.atualizadoEm))
     .slice(0, 5);
@@ -35,44 +157,100 @@ export function PainelGerencial({
     {
       titulo: "Total de solicitações",
       valor: chamados.length,
-      icone: "pi pi-comments",
-      to: "/prototipos/siconform/chamados",
       texto: "Todos os registros",
+      icone: "pi pi-comments",
+      cor: "azul",
+      to: listagem,
     },
     {
       titulo: "Em andamento",
       valor: andamento.length,
+      texto: `${percentual(andamento.length, chamados.length)} do total`,
       icone: "pi pi-clock",
-      to: destino("andamento", "1"),
-      texto: "Solicitações que precisam de atendimento",
+      cor: "azul",
+      to: destino({ andamento: "1" }),
     },
     {
       titulo: "Pendentes na minha área",
-      valor: andamento.filter((c) => c.responsavel === area).length,
-      icone: "pi pi-inbox",
-      to: destino("responsavel", area) + "&andamento=1",
+      valor: andamento.filter((item) => item.responsavel === area).length,
       texto: area,
+      icone: "pi pi-inbox",
+      cor: "azul",
+      to: destino({ responsavel: area, andamento: "1" }),
     },
     {
       titulo: "Concluídas",
-      valor: chamados.filter((c) => c.situacao === "Concluido").length,
+      valor: concluidas,
+      texto: `${percentual(concluidas, chamados.length)} do total`,
       icone: "pi pi-check-circle",
-      to: destino("situacao", "Concluido"),
-      texto: "Atendimentos finalizados",
+      cor: "verde",
+      to: destino({ situacao: "Concluido" }),
+    },
+    {
+      titulo: "Prioridade alta",
+      valor: altas,
+      texto: "Requerem atenção",
+      icone: "pi pi-exclamation-triangle",
+      cor: "vermelho",
+      to: destino({ prioridade: "Alta", andamento: "1" }),
+    },
+  ];
+  const estilosEtapas = [
+    { cor: "abertas", icone: "pi pi-file" },
+    { cor: "analise", icone: "pi pi-search" },
+    { cor: "aguardando", icone: "pi pi-hourglass" },
+    { cor: "folha", icone: "pi pi-folder" },
+    { cor: "folha", icone: "pi pi-cog" },
+    { cor: "corrigido", icone: "pi pi-verified" },
+    { cor: "concluidas", icone: "pi pi-check-circle" },
+    { cor: "cancelado", icone: "pi pi-times-circle" },
+  ];
+  const etapas = SITUACOES.map((situacao, indice) => ({
+    titulo: situacao,
+    valor: chamados.filter((item) => item.situacao === situacao).length,
+    ...estilosEtapas[indice],
+    to: destino({ situacao }),
+  }));
+  const alertas = [
+    {
+      texto: `${quantidadeTexto(altas)} de prioridade alta`,
+      cor: "vermelho",
+      to: destino({ prioridade: "Alta", andamento: "1" }),
+    },
+    {
+      texto: `${quantidadeTexto(parados)} há mais de 5 dias sem movimentação`,
+      cor: "laranja",
+      to: destino({ parados: "1", andamento: "1" }),
+    },
+    {
+      texto: `${quantidadeTexto(aguardando)} aguardando retorno da Setorial`,
+      cor: "laranja",
+      to: destino({ situacao: "Aguardando Setorial" }),
     },
   ];
   return (
-    <div className="sc-painel-gerencial">
-      <div className="sc-toolbar">
+    <div className="sc-painel-gerencial sc-dashboard">
+      <div className="sc-dash-cabecalho">
         <div>
-          <h2>Painel gerencial</h2>
+          <h2>Painel Gerencial</h2>
           <p>
-            Acompanhe a demanda e as pendências entre Setorial, Conformidade e
-            Folha de Pagamento.
+            Acompanhe a demanda, o andamento e os principais indicadores das
+            solicitações.
           </p>
         </div>
-        <div className="sc-painel-atalhos">
-          <Link className="sc-link-botao" to="/prototipos/siconform/chamados">
+        <div className="sc-dash-atalhos">
+          <span className="sc-dash-atualizacao">
+            <i className="pi pi-calendar" aria-hidden="true" />
+            Última atualização:{" "}
+            <time dateTime={atualizadoEm.toISOString()}>
+              {new Intl.DateTimeFormat("pt-BR", {
+                dateStyle: "short",
+                timeStyle: "short",
+                timeZone: "America/Cuiaba",
+              }).format(atualizadoEm)}
+            </time>
+          </span>
+          <Link className="sc-link-botao" to={listagem}>
             <i className="pi pi-list" aria-hidden="true" />
             Ver solicitações
           </Link>
@@ -86,12 +264,12 @@ export function PainelGerencial({
           )}
         </div>
       </div>
-      <div className="sc-resumos">
+      <div className="sc-dash-kpis">
         {cards.map((card) => (
           <Link
             to={card.to}
             key={card.titulo}
-            className="sc-resumo sc-resumo-link"
+            className={`sc-dash-kpi sc-dash-kpi--${card.cor}`}
           >
             <i className={card.icone} aria-hidden="true" />
             <div>
@@ -102,188 +280,304 @@ export function PainelGerencial({
           </Link>
         ))}
       </div>
-      <div className="sc-painel-colunas">
-        <section className="sc-painel" aria-labelledby="sc-distribuicao">
-          <div className="sc-toolbar">
-            <div>
-              <h2 id="sc-distribuicao">Solicitações por situação</h2>
-              <p>Selecione uma situação para consultar os registros.</p>
-            </div>
-            <i className="pi pi-chart-bar" aria-hidden="true" />
-          </div>
-          <div className="sc-distribuicao">
-            {SITUACOES.map((s) => {
-              const total = chamados.filter((c) => c.situacao === s).length;
-              return (
+      <div className="sc-dash-linha sc-dash-linha--fluxo">
+        <section className="sc-dash-bloco" aria-label="Fluxo das solicitações">
+          <TituloPainel
+            titulo="Fluxo das solicitações"
+            descricao="Quantidade de solicitações por etapa do fluxo."
+            icone="pi pi-clone"
+          />
+          <ol className="sc-dash-etapas">
+            {etapas.map((etapa) => (
+              <li key={etapa.titulo}>
                 <Link
-                  className="sc-distribuicao-item"
-                  to={destino("situacao", s)}
-                  key={s}
+                  to={etapa.to}
+                  aria-label={`${etapa.titulo} ${etapa.valor}`}
+                  className={`sc-dash-etapa sc-dash-etapa--${etapa.cor}`}
                 >
-                  <span>{s}</span>
-                  <div className="sc-barra">
-                    <span
-                      style={{
-                        width: `${chamados.length ? (total / chamados.length) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                  <strong>{total}</strong>
+                  <span>
+                    <i className={etapa.icone} aria-hidden="true" />
+                    {etapa.titulo}
+                  </span>
+                  <strong>{etapa.valor}</strong>
                 </Link>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ol>
         </section>
-        <section className="sc-painel" aria-labelledby="sc-pendencias">
-          <div className="sc-toolbar">
-            <div>
-              <h2 id="sc-pendencias">Pendências por área</h2>
-              <p>Distribuição das solicitações em andamento.</p>
-            </div>
-            <i className="pi pi-users" aria-hidden="true" />
-          </div>
-          <div className="sc-filas">
-            {AREAS.map((a) => (
-              <Link
-                key={a}
-                to={`${destino("responsavel", a)}&andamento=1`}
-                className={`sc-fila${a === area ? " sc-fila--atual" : ""}`}
-              >
-                <span>
-                  <i
-                    className={
-                      a === "Setorial"
-                        ? "pi pi-building"
-                        : a === "Conformidade"
-                          ? "pi pi-check-square"
-                          : "pi pi-wallet"
-                    }
-                    aria-hidden="true"
-                  />
-                  {a}
-                  {a === area && <small>Sua área</small>}
-                </span>
-                <strong>
-                  {andamento.filter((c) => c.responsavel === a).length}
-                </strong>
+        <section
+          className="sc-dash-bloco sc-dash-alertas"
+          aria-label="Atenção necessária"
+        >
+          <TituloPainel
+            titulo="Atenção necessária"
+            descricao=""
+            icone="pi pi-exclamation-triangle"
+          />
+          <div className="sc-dash-lista-alertas">
+            {alertas.map((alerta) => (
+              <Link key={alerta.texto} to={alerta.to}>
+                <span
+                  className={`sc-dash-ponto sc-dash-ponto--${alerta.cor}`}
+                  aria-hidden="true"
+                />
+                <span>{alerta.texto}</span>
                 <i className="pi pi-angle-right" aria-hidden="true" />
               </Link>
             ))}
           </div>
-          <div className="sc-painel-prioridades">
-            <h3>Prioridades em andamento</h3>
-            {PRIORIDADES.map((p) => (
-              <span
-                key={p}
-                className={`sc-tag sc-tag-prioridade--${p.toLowerCase().replace("é", "e")}`}
-              >
-                {p}:{" "}
-                <strong>
-                  {
-                    andamento.filter(
-                      (c) => normalizarPrioridade(c.prioridade) === p,
-                    ).length
-                  }
-                </strong>
-              </span>
-            ))}
-          </div>
         </section>
       </div>
-      <section className="sc-painel" aria-labelledby="sc-recentes">
-        <div className="sc-toolbar">
-          <div>
-            <h2 id="sc-recentes">Últimas movimentações</h2>
-            <p>Solicitações com as atualizações mais recentes.</p>
-          </div>
-          <Link className="sc-link" to="/prototipos/siconform/chamados">
-            Ver todos
-          </Link>
-        </div>
-        <div className="sc-tabela-wrap">
-          <table className="sc-tabela">
-            <thead>
+      <div className="sc-dash-linha">
+        <section className="sc-dash-bloco" aria-label="Pendências por área">
+          <TituloPainel
+            titulo="Pendências por área"
+            descricao="Solicitações em andamento por área responsável."
+            icone="pi pi-users"
+          />
+          <table
+            className="sc-dash-pendencias"
+            aria-label="Pendências por área"
+          >
+            <colgroup>
+              <col style={{ width: "42%" }} />
+              <col style={{ width: "32%" }} />
+              <col style={{ width: "12%" }} />
+              <col style={{ width: "14%" }} />
+            </colgroup>
+            <thead className="sc-dash-sr">
               <tr>
-                <th>Protocolo / Assunto</th>
-                <th>Situação</th>
-                <th>Área responsável</th>
-                <th>Ação</th>
+                <th>Área</th>
+                <th>Distribuição</th>
+                <th>Quantidade</th>
+                <th>Percentual</th>
               </tr>
             </thead>
             <tbody>
-              {recentes.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <button className="sc-link" onClick={() => abrir(c)}>
-                      {c.protocolo}
-                    </button>
-                    <strong>{c.assunto}</strong>
-                  </td>
-                  <td>
-                    <span
-                      className={`sc-tag sc-tag--${c.situacao === "Concluido" ? "sucesso" : c.situacao === "Cancelado" ? "neutro" : "azul"}`}
-                    >
-                      {c.situacao}
-                    </span>
-                  </td>
-                  <td>{c.responsavel}</td>
-                  <td>
-                    <BotaoSeplag
-                      label="Abrir"
-                      icon={
-                        area === "Conformidade" && c.situacao === "Aberto"
-                          ? "pi pi-clipboard"
-                          : area === "Setorial" &&
-                              c.situacao === "Aguardando Setorial"
-                            ? "pi pi-file-edit"
-                            : "pi pi-eye"
-                      }
-                      style={
-                        area === "Conformidade" && c.situacao === "Aberto"
-                          ? { backgroundColor: "#ed6509", color: "#fff" }
-                          : area === "Setorial" &&
-                              c.situacao === "Aguardando Setorial"
-                            ? { backgroundColor: "#ed6509", color: "#fff" }
-                            : undefined
-                      }
-                      tooltip={
-                        area === "Conformidade" && c.situacao === "Aberto"
-                          ? "Analisar Solicitação"
-                          : area === "Setorial" &&
-                              c.situacao === "Aguardando Setorial"
-                            ? "Parecer do Ajuste"
-                            : undefined
-                      }
-                      aria-label={`Abrir ${c.protocolo}`}
-                      onClick={() => abrir(c)}
-                    />
-                    <BotaoSeplag
-                      icon="pi pi-history"
-                      style={{ backgroundColor: "#64748b", color: "#fff" }}
-                      tooltip="Histórico"
-                      aria-label={`Histórico ${c.protocolo}`}
-                      onClick={() => historico(c)}
-                    />
-                  </td>
-                </tr>
-              ))}
+              {AREAS.map((a) => {
+                const total = andamento.filter(
+                  (item) => item.responsavel === a,
+                ).length;
+                return (
+                  <tr key={a}>
+                    <th scope="row">
+                      <Link to={destino({ responsavel: a, andamento: "1" })}>
+                        {a}
+                      </Link>
+                      {area === a && <small>Sua área</small>}
+                    </th>
+                    <td>
+                      <div className="sc-barra" aria-hidden="true">
+                        <span
+                          style={{
+                            width: percentual(total, andamento.length).replace(
+                              ",",
+                              ".",
+                            ),
+                          }}
+                        />
+                      </div>
+                    </td>
+                    <td>
+                      <strong>{total}</strong>
+                    </td>
+                    <td>{percentual(total, andamento.length)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          {!recentes.length && (
-            <div className="sc-vazio">
-              <i className="pi pi-inbox" aria-hidden="true" />
-              <h3>Nenhuma solicitação registrada</h3>
-              <p>
-                Os atendimentos aparecerão aqui após a abertura de solicitações.
-              </p>
-            </div>
+        </section>
+        <section
+          className="sc-dash-bloco"
+          aria-label="Prioridades em andamento"
+        >
+          <TituloPainel
+            titulo="Prioridades em andamento"
+            descricao="Distribuição das solicitações em andamento por prioridade."
+            icone="pi pi-flag"
+          />
+          <div className="sc-dash-prioridades">
+            {PRIORIDADES.map((p, indice) => {
+              const total = andamento.filter(
+                (item) => item.prioridade === p,
+              ).length;
+              return (
+                <Link
+                  key={p}
+                  to={destino({ prioridade: p, andamento: "1" })}
+                  className={`sc-dash-prioridade sc-dash-prioridade--${indice}`}
+                >
+                  <span>
+                    <i
+                      className={
+                        [
+                          "pi pi-exclamation-triangle",
+                          "pi pi-flag",
+                          "pi pi-check",
+                        ][indice]
+                      }
+                      aria-hidden="true"
+                    />
+                    {p}
+                  </span>
+                  <strong>{total}</strong>
+                  <small>
+                    {!total
+                      ? "Sem registros"
+                      : p === "Alta"
+                        ? "Requerem atenção"
+                        : "Em acompanhamento"}
+                  </small>
+                </Link>
+              );
+            })}
+          </div>
+          {pendentesPrioridade > 0 && (
+            <Link
+              className="sc-dash-pendente-prioridade"
+              to={destino({ prioridade: "pendente", andamento: "1" })}
+            >
+              Prioridade a definir: <strong>{pendentesPrioridade}</strong>
+            </Link>
           )}
+        </section>
+      </div>
+      <div className="sc-dash-distribuicoes">
+        <Distribuicao
+          titulo="Solicitações por competência"
+          descricao="Quantidade por competência, da mais recente para a mais antiga."
+          coluna="Competência"
+          grupos={gerencial.competencias}
+          total={chamados.length}
+          icone="pi pi-calendar"
+          destinoGrupo={(nome) => destino({ competencia: nome })}
+        />
+        <Distribuicao
+          titulo="Solicitações por abrangência"
+          descricao="Distribuição por CPF, Grupo de Eleitos ou Toda a Folha."
+          coluna="Abrangência"
+          grupos={gerencial.abrangencias}
+          total={chamados.length}
+          icone="pi pi-users"
+          destinoGrupo={(nome) =>
+            destino({
+              abrangencia: nome === "Toda Folha" ? "Toda a folha" : nome,
+            })
+          }
+        />
+        <Distribuicao
+          titulo="Solicitações da Setorial por órgão"
+          descricao="Quantidade de solicitações abertas por cada órgão."
+          coluna="Órgão"
+          grupos={gerencial.orgaos}
+          total={gerencial.setorial}
+          icone="pi pi-building"
+          destinoGrupo={(nome) => destino({ orgao: nome, origem: "Setorial" })}
+        />
+      </div>
+      <div
+        className="sc-dash-origem"
+        role="region"
+        aria-label="Origem das solicitações"
+      >
+        <strong>Origem</strong>
+        <Link to={destino({ origem: "Setorial" })}>
+          Setorial: <strong>{gerencial.setorial}</strong> ·{" "}
+          {percentual(gerencial.setorial, chamados.length)}
+        </Link>
+        <Link to={destino({ origem: "Conformidade" })}>
+          Conformidade: <strong>{gerencial.conformidade}</strong> ·{" "}
+          {percentual(gerencial.conformidade, chamados.length)}
+        </Link>
+        {gerencial.outrasOrigens > 0 && (
+          <span>
+            Outras origens ou não informada: {gerencial.outrasOrigens}
+          </span>
+        )}
+      </div>
+      <section
+        className="sc-dash-bloco sc-dash-recentes"
+        aria-label="Últimas movimentações"
+      >
+        <div className="sc-dash-recentes-topo">
+          <TituloPainel
+            titulo="Últimas movimentações"
+            descricao="Solicitações com as atualizações mais recentes."
+            icone="pi pi-clock"
+          />
+          <Link to={listagem}>Ver todos</Link>
         </div>
+        {recentes.length ? (
+          <div className="sc-dash-recentes-wrap">
+            <table
+              className="sc-dash-tabela"
+              aria-label="Últimas movimentações"
+            >
+              <thead>
+                <tr>
+                  <th>Protocolo / Assunto</th>
+                  <th>Situação</th>
+                  <th>Área responsável</th>
+                  <th>Última movimentação</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentes.map((item) => (
+                  <tr key={item.id}>
+                    <td data-label="Protocolo / Assunto">
+                      <button
+                        className="sc-link"
+                        onClick={() => abrir(item, true)}
+                      >
+                        {item.protocolo}
+                      </button>
+                      <span>{item.assunto}</span>
+                    </td>
+                    <td data-label="Situação">
+                      <span
+                        className={`sc-tag sc-tag--${item.situacao === "Concluido" ? "sucesso" : item.situacao === "Cancelado" ? "perigo" : item.situacao === "Aguardando Setorial" ? "alerta" : "azul"}`}
+                      >
+                        {item.situacao}
+                      </span>
+                    </td>
+                    <td data-label="Área responsável">{item.responsavel}</td>
+                    <td data-label="Última movimentação">
+                      <time dateTime={item.atualizadoEm}>
+                        <i className="pi pi-calendar" aria-hidden="true" />
+                        {dataMovimentacao(item.atualizadoEm, atualizadoEm)}
+                      </time>
+                    </td>
+                    <td data-label="Ação">
+                      <div className="sc-dash-acoes">
+                        <BotaoSeplag
+                          icon="pi pi-eye"
+                          tooltip="Visualizar solicitação"
+                          aria-label={`Visualizar ${item.protocolo}`}
+                          onClick={() => abrir(item, true)}
+                        />
+                        <BotaoSeplag
+                          icon="pi pi-history"
+                          style={{ backgroundColor: "#64748b", color: "#fff" }}
+                          tooltip="Histórico"
+                          aria-label={`Histórico ${item.protocolo}`}
+                          onClick={() => historico(item)}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="sc-dash-vazio">
+            Nenhuma solicitação registrada. As movimentações aparecerão após a
+            abertura.
+          </p>
+        )}
       </section>
-      <p className="sc-nota">
-        Os indicadores consideram as solicitações salvos neste navegador e
-        respeitam a área de atuação selecionada.
-      </p>
     </div>
   );
 }
