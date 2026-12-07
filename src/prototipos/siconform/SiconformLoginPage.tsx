@@ -22,7 +22,7 @@ export function SiconformLoginPage() {
           alt="SEPLAG — Governo de Mato Grosso"
         />
         <div className="sc-login-painel">
-          <h2 id="sc-login-titulo">Acessar o SICONFORM</h2>
+          <h2 id="sc-login-titulo">Acessar o SICONFORME</h2>
           <p>Informe seus dados para continuar.</p>
           <form onSubmit={entrar}>
             <label htmlFor="sc-login-usuario">
