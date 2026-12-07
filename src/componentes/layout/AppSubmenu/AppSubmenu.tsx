@@ -21,7 +21,7 @@ export function AppSubmenuSeplag(props: AppSubmenuSeplagProps) {
     (item) => item.visibleOnMenu !== false && item.label !== null,
   );
 
-  const isRouteActive = (target?: string) => {
+  const isRouteActive = (target?: string, exact = false) => {
     if (!target || target === "#") {
       return false;
     }
@@ -65,13 +65,13 @@ export function AppSubmenuSeplag(props: AppSubmenuSeplagProps) {
 
     return (
       currentPath === targetPath ||
-      currentPath.startsWith(`${targetPath}/`) ||
+      (!exact && currentPath.startsWith(`${targetPath}/`)) ||
       toRoutePattern(targetPath).test(currentPath)
     );
   };
 
   const hasActiveRoute = (item: IMenuSeplag): boolean => {
-    if (isRouteActive(item.to) || item.activeRoutes?.some(isRouteActive)) {
+    if (isRouteActive(item.to, item.exact) || item.activeRoutes?.some(target => isRouteActive(target, item.exact))) {
       return true;
     }
 

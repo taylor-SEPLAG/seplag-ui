@@ -135,6 +135,8 @@ const menu = [
     label: "Painel gerencial",
     icon: "pi pi-chart-bar",
     to: "/prototipos/siconform",
+    activeRoutes: ["/prototipos/conformidade"],
+    exact: true,
     visibleOnMenu: true,
     visibleOnRouter: true,
   },

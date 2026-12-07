@@ -5,6 +5,7 @@ export interface IMenuSeplag {
   nameRef?: string | null
   to?: string
   activeRoutes?: string[]
+  exact?: boolean
   url?: string
   component?: React.ReactNode
   visibleOnRouter?: boolean

@@ -1,6 +1,6 @@
-2026/12/07-13:54:55.196 43e8 Reusing MANIFEST C:\Users\isabelioliveira\Documents\seplag-ui\tmp\home-refactor-profile\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
-2026/12/07-13:54:55.243 43e8 Recovering log #36
-2026/12/07-13:54:55.244 43e8 Reusing old log C:\Users\isabelioliveira\Documents\seplag-ui\tmp\home-refactor-profile\Default\EdgeCoupons/coupons_data.db/000036.log 
-2026/12/07-13:54:55.491 426c Level-0 table #40: started
-2026/12/07-13:54:55.495 426c Level-0 table #40: 683444 bytes OK
-2026/12/07-13:54:55.497 426c Delete type=0 #36
+2026/12/07-14:37:09.509 689c Reusing MANIFEST C:\Users\isabelioliveira\Documents\seplag-ui\tmp\home-refactor-profile\Default\EdgeCoupons/coupons_data.db/MANIFEST-000001
+2026/12/07-14:37:09.600 689c Recovering log #49
+2026/12/07-14:37:09.601 689c Reusing old log C:\Users\isabelioliveira\Documents\seplag-ui\tmp\home-refactor-profile\Default\EdgeCoupons/coupons_data.db/000049.log 
+2026/12/07-14:37:09.870 1560 Level-0 table #53: started
+2026/12/07-14:37:09.874 1560 Level-0 table #53: 683444 bytes OK
+2026/12/07-14:37:09.875 1560 Delete type=0 #49

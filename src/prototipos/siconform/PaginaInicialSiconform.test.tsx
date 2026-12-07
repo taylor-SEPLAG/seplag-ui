@@ -89,6 +89,16 @@ it("apresenta uma home operacional com saudação, três acessos rápidos e nenh
   expect(
     screen.getByRole("heading", { name: "Olá, Servidor(a)!" }),
   ).toBeTruthy();
+  expect(
+    screen
+      .getByRole("link", { name: "Página Inicial" })
+      .classList.contains("active-route"),
+  ).toBe(true);
+  const painelMenu = screen.getByRole("link", { name: "Painel gerencial" });
+  expect(painelMenu.classList.contains("active-route")).toBe(false);
+  expect(painelMenu.closest("li")?.getAttribute("data-route-active")).not.toBe(
+    "true",
+  );
   const atalhos = screen.getByRole("navigation", {
     name: "Acesso rápido",
   });
@@ -97,8 +107,8 @@ it("apresenta uma home operacional com saudação, três acessos rápidos e nenh
     within(atalhos).getByRole("button", { name: /^Nova solicitação/ }),
   ).toBeTruthy();
   expect(
-    screen.getByRole("region", { name: "Minhas pendências" }),
-  ).toBeTruthy();
+    screen.queryByRole("region", { name: "Minhas pendências" }),
+  ).toBeNull();
   expect(
     screen.queryByRole("heading", { name: "Solicitações por competência" }),
   ).toBeNull();
@@ -116,15 +126,26 @@ it("abre Nova solicitação e preserva o painel como uma tela separada", () => {
   expect(screen.getByLabelText(/Assunto/)).toBeTruthy();
 });
 
-it("apresenta a introdução antes dos atalhos e abre os detalhes do fluxo", async () => {
+it("apresenta a introdução após os atalhos e abre os detalhes do fluxo", async () => {
   abrir();
   const introducao = screen.getByRole("region", {
     name: "Como funciona o SICONFORME?",
   });
-  expect(within(introducao).getAllByRole("listitem")).toHaveLength(4);
+  expect(within(introducao).getAllByRole("listitem")).toHaveLength(3);
+  expect(within(introducao).queryByText("4. Conclusão")).toBeNull();
+  expect(
+    within(introducao).getByRole("img", {
+      name: "Retorno da Conformidade para a Setorial para complemento ou parecer",
+    }),
+  ).toBeTruthy();
+  expect(
+    within(introducao).getByText(
+      /O SICONFORME é um portal de chamados para solicitação de ajustes da folha de pagamento/,
+    ),
+  ).toBeTruthy();
   const atalhos = screen.getByRole("region", { name: "Acesso rápido" });
   expect(
-    introducao.compareDocumentPosition(atalhos) &
+    atalhos.compareDocumentPosition(introducao) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   fireEvent.click(
@@ -232,6 +253,16 @@ it("o atalho Painel Gerencial abre a tela analítica já existente", () => {
     screen.getByRole("heading", { name: "Painel Gerencial" }),
   ).toBeTruthy();
   expect(
+    screen
+      .getByRole("link", { name: "Painel gerencial" })
+      .classList.contains("active-route"),
+  ).toBe(true);
+  expect(
+    screen
+      .getByRole("link", { name: "Página Inicial" })
+      .classList.contains("active-route"),
+  ).toBe(false);
+  expect(
     screen.getByRole("region", { name: "Fluxo das solicitações" }),
   ).toBeTruthy();
   expect(screen.queryByText("Para você agora")).toBeNull();
@@ -249,13 +280,12 @@ it("Minhas solicitações inclui registros do usuário logado e da área atual",
 
 it("abre as pendências filtradas pela área e atualiza o conteúdo ao trocar a atuação", () => {
   abrir();
-  const tabela = screen.getByRole("table", { name: "Minhas pendências" });
-  expect(within(tabela).getAllByRole("row")).toHaveLength(2);
+  expect(screen.getByText("1 solicitação requer sua atenção")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Área de atuação"), {
     target: { value: "Folha de Pagamento" },
   });
   expect(
-    screen.getByText("Você não possui solicitações pendentes no momento."),
+    screen.getByText("Nenhuma solicitação aguardando sua atuação"),
   ).toBeTruthy();
   expect(
     (
@@ -267,47 +297,29 @@ it("abre as pendências filtradas pela área e atualiza o conteúdo ao trocar a 
   fireEvent.change(screen.getByLabelText("Área de atuação"), {
     target: { value: "Setorial" },
   });
-  fireEvent.click(screen.getByRole("link", { name: "Ver todas" }));
+  fireEvent.click(
+    screen.getByRole("link", { name: /^Pendências importantes/ }),
+  );
   expect(
     (screen.getByLabelText("Área responsável") as HTMLSelectElement).value,
   ).toBe("Setorial");
   expect(screen.getAllByRole("button", { name: /^Abrir SC-/ })).toHaveLength(1);
 });
 
-it("permite apenas consultar pelo olho e retorna à home simplificada", () => {
-  const dados = registros().map((item) => ({
-    ...item,
-    historico: item.historico.map((h) => ({ ...h, autor: "Ana" })),
-  }));
-  abrir(dados);
-  const pendencias = screen.getByRole("region", { name: "Minhas pendências" });
-  fireEvent.click(
-    within(pendencias).getByRole("button", { name: /^Visualizar SC-/ }),
-  );
-  expect(screen.queryByText("Responder ou movimentar solicitação")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
-  expect(
-    screen.getByRole("region", { name: "Minhas pendências" }),
-  ).toBeTruthy();
+it("mantém a home sem as seções removidas", () => {
+  abrir();
   for (const name of [
+    "Minhas pendências",
     "Atividade recente",
     "Para você agora",
     "Como funciona o atendimento",
   ]) {
     expect(screen.queryByRole("region", { name })).toBeNull();
   }
-});
-
-it("abre avisos no modal padronizado e permite fechá-los", () => {
-  abrir();
-  const avisos = screen.getByRole("region", { name: "Avisos do SICONFORM" });
-  expect(within(avisos).getAllByRole("button")).toHaveLength(3);
-  fireEvent.click(
-    within(avisos).getByRole("button", { name: /Acompanhe o histórico/ }),
-  );
-  const modal = screen.getByRole("dialog");
-  expect(within(modal).getByText(/O botão Histórico reúne/)).toBeTruthy();
-  fireEvent.click(within(modal).getByRole("button", { name: "Fechar" }));
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Avisos do SICONFORM" }),
+  ).toBeNull();
 });
 
 it("exibe os estados vazios sem grandes grids e sem alertas fictícios", () => {
@@ -320,7 +332,6 @@ it("exibe os estados vazios sem grandes grids e sem alertas fictícios", () => {
         abrir={vi.fn()}
         novo={vi.fn()}
         podeGravar
-        avisos={[]}
       />
     </MemoryRouter>,
   );
@@ -328,12 +339,11 @@ it("exibe os estados vazios sem grandes grids e sem alertas fictícios", () => {
     screen.getByText("Nenhuma pendência crítica na sua área."),
   ).toBeTruthy();
   expect(
-    screen.getByText("Você não possui solicitações pendentes no momento."),
+    screen.getByText("Nenhuma solicitação aguardando sua atuação"),
   ).toBeTruthy();
   expect(
     screen.queryByRole("region", { name: "Atividade recente" }),
   ).toBeNull();
-  expect(screen.getByText("Nenhum aviso disponível no momento.")).toBeTruthy();
   expect(screen.queryByRole("table")).toBeNull();
   expect(screen.getByRole("heading", { name: "Tudo em dia" })).toBeTruthy();
   expect(screen.queryByText("Pendências importantes")).toBeNull();
@@ -354,7 +364,6 @@ it("mantém o estado positivo quando há pendência regular sem criticidade", ()
         abrir={vi.fn()}
         novo={vi.fn()}
         podeGravar
-        avisos={[]}
       />
     </MemoryRouter>,
   );
