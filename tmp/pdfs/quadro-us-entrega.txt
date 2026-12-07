@@ -1,0 +1,497 @@
+Quadro de Vagas Comissionados: USs ×
+entrega
+
+ Dec 1, 2026 · Someone
+As USs 288, 289, 290 e 291 estão entregues no desenvolvimento. A maior diferença em
+relação ao texto das USs: a distribuição das vagas usa a estrutura organizacional vigente
+do órgão, e não níveis, itens e subitens digitados no quadro. Em cada tabela, a coluna "Na
+US" serve para marcar o que já foi atualizado na documentação. Limites DGA (US292 e
+US293) ficam fora deste documento.
+
+O que mudou em todas as USs
+
+Seis decisões tomadas ao longo da sprint mudam o texto das quatro USs ao mesmo
+tempo. Vale atualizar primeiro estas, depois os pontos de cada US.
+
+  1. Estrutura do quadro. Não há níveis, itens e subitens digitados nem "Importar
+     estrutura". O quadro usa a estrutura organizacional vigente do órgão (módulo
+     Estruturas e Unidades), e as vagas são distribuídas pelas unidades dela. O quadro
+     guarda a versão da estrutura que usou.
+
+  2. Rascunho e Publicar. "Salvar" grava um rascunho, mesmo incompleto, e pode ser feito
+     quantas vezes quiser. "Publicar" valida tudo e coloca a versão em vigor. "Descartar"
+     exclui o rascunho (exclusão lógica). A US fala em um único "Salvar quadro".
+
+  3. Cargo comissionado (DGA). Não existe "simbologia DGA" à parte: o DGA é o cargo do
+     cadastro de Cargos marcado com "Controla vagas comissionadas?". DGA-1, DGA-2 é
+     só a convenção do nome do cargo.
+
+  4. Limites DGA. O quadro usa sempre a vigência VIGENTE dos Limites DGA do órgão, e
+     não a vigência que cobre a data de início. A vigência usada fica gravada na versão ao
+     publicar (US289 RN017).
+
+  5. Vagas individualizadas gravadas. As vagas são criadas e gravadas no Publicar, com
+     identidade própria que se mantém entre as versões. A US290 fala em posições
+     derivadas na hora da consulta.
+
+  6. Amparo legal. O campo "Documentos legais" passou a ser "Amparos legais", o
+     componente novo do sistema. A regra é a mesma: pelo menos um.
+
+US288 ­ Consulta e Histórico
+
+A listagem ficou no modelo de Estruturas e Unidades. Os indicadores passaram a
+acompanhar os filtros, e a situação do quadro ainda não acompanha a do órgão.
+
+                                                                                                                                                                                                                                           Page 1 of 11
+Ponto          O que a US diz       Como ficou                                            Na US
+
+Menu e título  "Quadro              Menu Controle de Vagas > "Quadro                       Pendente
+               Autorizado" no       Comissionados". Título da tela: "Quadro de Vagas
+               módulo               Comissionados".
+               Comissionados.
+
+Indicadores    Quatro: Quadros/     Cinco cartões: Quadros comissionados, Cargos           Pendente
+(KPIs)         Órgãos               em comissão, Funções de confiança, Vagas
+               cadastrados,         comissionadas e Quadros desatualizados. O último
+               Cargos em            é clicável e filtra os desatualizados. Os cartões
+               comissão             acompanham os filtros da listagem, como em
+               autorizados,         Estruturas e Unidades.
+               Funções de
+               confiança
+               autorizadas e Total
+               de vagas
+               comissionadas. Não
+               mudam com os
+               filtros (CA02,
+               RN011).
+
+Filtro Órgão   Multiseleção         Seleção de um órgão, entre os que já têm quadro.       Pendente
+               (CA05).
+
+Filtro         Ativo, Extinto e     Os três, mais "Em elaboração" (quadros com             Pendente
+Situação       Encerrado.           rascunho aberto).
+
+Colunas        Quadro (código,      Quadro (código e versão), Nome/Órgão, Vigente          Pendente
+               versão e nome),      desde ("Não publicado" no primeiro rascunho),
+               Órgão, Cargos,       Cargos em comissão, Funções de confiança,
+               Funções, Situação.   Estrutura e Situação.
+
+Coluna         Não existe.          "Em dia", "Desatualizada" ou "Prazo vencido":          Pendente
+Estrutura                           compara a estrutura usada pelo quadro com a
+                                    vigente do órgão. O prazo é de 30 dias, contados
+                                    do início da nova estrutura. A dica mostra as datas.
+
+Situação com Não prevista.          Selo "Em elaboração" quando há rascunho. A dica        Pendente
+rascunho                            diz se é o primeiro quadro ou se a versão atual
+                                    continua em vigor até a publicação.
+
+Código do      QC-0001 no           QC-00001 (5 dígitos), como o QT-00001 do Quadro        Pendente
+quadro         protótipo.           Temporário.
+
+Ações da       Visualizar, e Nova   Visualizar; "Continuar elaboração" (lápis) quando      Pendente
+linha          versão só para       há rascunho; "Nova versão" só para quadro Ativo,
+               quadro Ativo.        já publicado e sem rascunho, com confirmação.
+
+                                                                                                 Page 2 of 11
+Ponto        O que a US diz         Como ficou                                           Na US
+Histórico                                                                                  Pendente
+             Versões anteriores     Todas as versões publicadas, a atual com o selo
+Modal        com vigência,          "Atual": versão, vigência, cargos, funções e motivo    Pendente
+Visualizar   motivo e situação.     ("Criação do quadro" na versão 1). Sem coluna de       Pendente
+             Vazio: "Nenhuma        situação. Vazio: "Este quadro ainda não possui         Pendente
+Situação     versão anterior        versão publicada."
+derivada do  registrada."
+órgão                               Dados do quadro, amparos legais, dotações
+             Nome, órgão,           agrupadas por unidade na ordem da estrutura e o
+Permissões   versão, Níveis, Itens  resumo dos Limites DGA. Níveis e Itens deixam de
+             e subitens, cargos e   existir.
+             funções
+             autorizados.           Não entregue: a situação é a da versão do quadro
+                                    (Ativo ao publicar). Ver os pontos em aberto no
+             Órgão extinto deixa    fim.
+             o quadro Extinto;
+             órgão encerrado,       Permissão própria do quadro comissionado
+             Encerrado (RN004,      (ROLE_QUADRO_AUTORIZADO_COMISSIONAD
+             CA11).                 O), no grupo do Quadro Autorizado.
+
+             Matriz vazia.
+
+US289 ­ Cadastro Inicial
+
+O cadastro virou um rascunho que se publica. A estrutura vem da estrutura organizacional
+vigente do órgão, e as regras de órgão, data e dotação ficaram mais detalhadas que na US.
+
+Ponto        O que a US diz            Como ficou                                        Na US
+Estrutura                                                                                  Pendente
+             Níveis, itens e subitens  Abas Organograma, Lista
+             digitados, com dotação    de Unidades e Dotação (só
+             em item ou subitem; ao    leitura) sobre a estrutura
+             menos um nível (CA06,     vigente do órgão. A
+             RN010).                   dotação de cada unidade é
+                                       editada no modal da
+                                       unidade, aberto pelo
+                                       organograma ou pela lista.
+                                       Exige ao menos uma
+                                       dotação.
+
+                                                                                         Page 3 of 11
+Ponto           O que a US diz              Como ficou                    Na US
+Salvar
+                "Salvar quadro" valida,     "Salvar" grava o rascunho,     Pendente
+Sair da tela    gera o código QC, cria a    que já nasce com código
+Base legal      versão 1 e deixa o quadro   QC e número de versão.
+Órgão           Ativo (CA12, RN018).        "Publicar" valida e coloca o
+                                            quadro em vigor; as
+Data de início                              pendências aparecem na
+                                            tela antes.
+Limite DGA
+aplicável       Depois de salvar, volta à   "Voltar" retorna à listagem;   Pendente
+                listagem. Cancelar volta    o que foi salvo fica na
+                sem criar quadro (CA14,     listagem como "Em
+                CA15).                      elaboração". "Descartar"
+                                            exclui o rascunho.
+
+                Documentos legais, ao       "Amparos legais", ao menos  Pendente
+                menos um (CA04,             um, cobrado no Publicar.
+                RN009).
+
+                Vigentes e sem quadro; o    Habilitado só com              Pendente
+                que já tem quadro fica      estrutura organizacional
+                indisponível com o          vigente, Limite DGA
+                código QC (CA02, CA03).     vigente e sem quadro. Os
+                                            outros aparecem
+                                            desabilitados com o
+                                            motivo: "Possui Quadro
+                                            (QC-...)", "Sem estrutura",
+                                            "Com estrutura - Sem
+                                            limites" ou "Órgão não
+                                            ativo".
+
+                Não pode ser futura         Não pode ser futura nem        Pendente
+                (CA05, RN008).              anterior ao início da
+                                            estrutura vigente ou do
+                                            Limite DGA vigente. O
+                                            calendário já limita as
+                                            datas.
+
+                Vigência compatível com     Sempre a vigência vigente      Pendente
+                o órgão e a data de início  do órgão (decisão de 26/11).
+                (RN014).                    Sem limite vigente, aviso na
+                                            tela e pendência no
+                                            Publicar.
+
+                                                                                 Page 4 of 11
+Ponto                O que a US diz              Como ficou                      Na US
+Cargo                "Simbologia DGA"; só
+comissionado         cargos habilitados.         Rótulo "Cargo                    Pendente
+Perfil profissional                              comissionado (DGA)":
+                     Só perfis habilitados.      cargos com "Controla
+Quantidades                                      vagas comissionadas?".
+                     "Cargos" e "Funções",
+Resumo dos           sem valor negativo          Depende do cargo e do            Pendente
+Limites DGA          (RN013).                    órgão. Perfil já usado com o
+                                                 mesmo cargo na unidade
+Situação no          Por simbologia, com         aparece bloqueado.
+cadastro             limite de cargos e de
+Importar             funções; excesso            Rótulos "Cargo em                Pendente
+estrutura            bloqueia (CA10, RN016).     comissão" e "Função de
+Mensagem de                                      confiança". De 0 a 99.999,
+estrutura vazia      Texto informativo "Ativo".  com ao menos 1 na dotação
+                                                 (0 e 0 é proibido). O mesmo
+                     Fora do escopo desta US.    cargo com o mesmo perfil
+                     "Adicione ao menos um       não se repete na unidade.
+                     nível à estrutura
+                     organizacional antes de     Por cargo comissionado,          Pendente
+                     salvar."                    "usado de limite" em
+                                                 cargos e em funções,
+                                                 excesso em vermelho.
+                                                 Cargo fora dos limites
+                                                 conta contra limite zero.
+                                                 Mostra "Vigência dos
+                                                 limites a partir de" e a data.
+                                                 O excesso bloqueia o
+                                                 Publicar.
+
+                                                 Não aparece no cadastro; o       Pendente
+                                                 quadro fica Ativo ao
+                                                 publicar.
+
+                                                 Não existe.                      Pendente
+
+                                                 O texto foi mantido, mas o       Pendente
+                                                 que falta é dotação, não
+                                                 nível. Sugestão: "Distribua
+                                                 vagas em ao menos uma
+                                                 unidade antes de publicar."
+
+                                                                                        Page 5 of 11
+US291 ­ Versionamento
+
+A nova versão é o mesmo rascunho do cadastro, copiado da versão atual. Entraram a
+atualização para a estrutura vigente e a regra de quais vagas saem numa redução; a
+ocupação ainda não existe.
+
+Ponto            O que a US diz            Como ficou                    Na US
+Início da nova
+versão           Abre o formulário; o      Pede confirmação e cria        Pendente
+                 número da versão só é     um rascunho copiado da
+Quando pode      registrado depois de      versão atual, que já recebe
+O que é copiado  salvar (RN005).           o próximo número.
+Data de início                             Rascunho descartado
+                                           deixa o número para trás
+Motivo                                     (o histórico pode pular, por
+                                           exemplo v1 e v3), como em
+                                           Estruturas e Unidades. A
+                                           versão atual vale até a
+                                           publicação.
+
+                 Só quadro Ativo (RN001).  Só quadro Ativo, já            Pendente
+                                           publicado e sem rascunho
+                                           aberto: um rascunho por
+                                           quadro.
+
+                 Níveis, itens, subitens,  Dotações e amparos             Pendente
+                 dotações e documentos     legais. Nome editável,
+                 legais (CA03).            órgão fixo.
+
+                 Não pode ser futura       Não futura, posterior ao       Pendente
+                 (CA07, RN008).            início da versão atual e não
+                                           anterior ao início da
+                                           estrutura vigente nem do
+                                           Limite DGA vigente.
+
+                 Obrigatório (CA06,        Obrigatório, cobrado no        Pendente
+                 RN007).                   Publicar.
+
+                                                                                    Page 6 of 11
+Ponto              O que a US diz            Como ficou                     Na US
+Atualizar para a   Não existe.
+estrutura vigente                            Se a estrutura do órgão         Pendente
+                   Não tratado.              mudou, a Nova versão já
+Unidades na nova                             passa a distribuição para a
+estrutura          Feedback em toda          estrutura vigente, e o
+                   dotação alterada          rascunho tem o botão
+Ocupação e         ("Alteração permitida");  "Atualizar para a estrutura
+feedback           quantidade e lista das    vigente". Não se publica
+                   vagas afetadas quando a   sobre estrutura que
+Extinção           redução fica abaixo das   deixou de ser vigente.
+progressiva        ocupadas (CA10, CA11,
+                   RN015).                   Unidade movida leva as          Pendente
+                   Caixa por dotação         vagas; unidade nova entra
+                   quando a redução fica     sem vagas. Vagas de
+                   abaixo das ocupadas;      unidade a desativar ficam
+                   sem ela, bloqueia (CA12,  em extinção progressiva e
+                   CA13).                    só podem ser removidas.
+                                             Unidade desativada gera a
+                                             pendência "Remova as
+                                             vagas".
+
+                                             Sem ocupação nesta              Pendente
+                                             sprint: ela virá do Ingresso.
+                                             A aba Dotação mostra a
+                                             coluna "Pendência"
+                                             (pendência ou "Em
+                                             extinção progressiva").
+                                             Não há a mensagem
+                                             "Alteração permitida" nem
+                                             a lista de vagas afetadas.
+
+                                             A caixa existe e é gravada      Pendente
+                                             na dotação, mas só
+                                             aparece com redução
+                                             abaixo das ocupadas, o
+                                             que hoje não acontece
+                                             (ocupação zero).
+
+                                                                                   Page 7 of 11
+Ponto         O que a US diz               Como ficou                    Na US
+
+Redução no    Não diz quais vagas          Saem primeiro as livres e,     Pendente
+Publicar      saem.                        entre elas, as mais novas: a
+                                           livre fica Extinta e a
+                                           ocupada fica Em extinção
+                                           até vagar. As que
+                                           continuam passam para a
+                                           versão nova; faltando,
+                                           criam-se vagas novas.
+
+Importar estrutura No escopo (CA15, RN019  Não existe: a estrutura        Pendente
+                               a RN021).   vem da estrutura
+                                           organizacional (decisão de
+                                           13/11).
+
+Cancelar      Descarta o rascunho e        "Voltar" mantém o              Pendente
+              volta (RN022).               rascunho salvo;
+                                           "Descartar" o exclui.
+
+US290 ­ Vagas Individualizadas (consulta)
+
+A tela segue a US quase toda. A diferença de fundo é que as vagas são gravadas no
+Publicar, ganham nome do banco e podem ficar Em extinção ou Extintas.
+
+Ponto         O que a US diz               Como ficou                    Na US
+Origem das    Posições derivadas das
+vagas         dotações na hora da          Vagas gravadas no              Pendente
+              consulta (RN002, CA03).      Publicar, na mesma tabela
+Nome da vaga                               das vagas individualizadas
+              Padrão DGA-C-001 e DGA-      dos efetivos: uma por
+              F-001, a validar (RN017).    unidade de cargo e de
+                                           função. Mantêm a
+                                           identidade entre as
+                                           versões do quadro.
+
+                                           Gerado pelo banco: sigla       Pendente
+                                           do cargo, C ou F e
+                                           sequencial de 3 dígitos por
+                                           quadro, cargo e tipo
+                                           (exemplo: DGA-8-C-001).
+                                           O sequencial não é
+                                           reaproveitado.
+
+                                                                                   Page 8 of 11
+Ponto             O que a US diz                Como ficou                   Na US
+
+Situação da vaga  Disponível, Em ocupação e     Mais "Em extinção" e          Pendente
+                  Ocupada (RN011 a RN013).      "Extinta", confirmadas pelo
+                                                analista em 25/11. O filtro
+                                                Situação tem as cinco.
+                                                Vagas extintas não contam
+                                                nos indicadores.
+
+Ocupação          Tudo Disponível até a         Igual: ocupante "--" e a      Pendente
+                  integração com o Ingresso     mensagem de vaga
+                  (RN014).                      disponível no detalhe.
+
+Cargo             "Simbologia DGA" da           Nome do cargo do              Pendente
+comissionado      dotação.                      cadastro de Cargos.
+
+Detalhe: versão   Código QC e versão de         Mostra a versão atual do      Pendente
+do quadro         origem (RN015).               quadro, porque a vaga
+                                                acompanha cada nova
+                                                versão. A versão que criou
+                                                a vaga fica gravada, mas
+                                                não aparece. Ver os pontos
+                                                em aberto no fim.
+
+Detalhe sem       Só há texto para vaga         Textos próprios para vaga     Pendente
+ocupante          Disponível.                   Em extinção e Extinta sem
+                                                ocupante. Confirmar os
+                                                textos.
+
+Indicadores e     Quatro gerais, seis por tipo  Igual. O filtro Quadro/       Pendente
+filtros           e situação; filtros           Órgão lista os quadros
+                  dependentes do quadro;        com versão publicada.
+                  Limpar tira também o
+                  quadro.
+
+Menu              Título "Vagas                 Menu Controle de Vagas >      Pendente
+                  Individualizadas              "Vagas Comissionadas"; o
+                  Comissionados".               título da tela é o da US.
+
+Permissões        Matriz vazia.                 Mesma permissão das           Pendente
+                                                Vagas Individualizadas dos
+                                                efetivos.
+
+                                                                                    Page 9 of 11
+Fica para depois
+
+Cinco pontos das USs não entraram nesta sprint. Os quatro primeiros já têm caminho
+definido; o último está entre os pontos em aberto abaixo.
+
+     Ocupação das vagas (US290 Em ocupação, Ocupada e dados do ocupante): cargo em
+     comissão virá do Ingresso e função de confiança de Movimentações, em sprints
+     futuras.
+     Feedback por dotação e lista de vagas afetadas (US291 CA10 e CA11): dependem da
+     ocupação.
+     Botão de remover dotação quando houver vaga ocupada: sai na próxima sprint.
+     Coluna "Limites DGA" na listagem: "Desatualizada" quando o órgão tem vigência de
+     Limites DGA mais nova que a usada pelo quadro, "Vencida" depois de 30 dias. A
+     redução é feita por nova versão e Publicar. Próxima sprint.
+     Situação do quadro acompanhando a do órgão (US288 RN004 e CA11): não entregue;
+     ver o ponto em aberto 1.
+
+Pontos em aberto para uma sprint futura
+
+Seis pontos ficam em aberto, para serem trabalhados em uma sprint futura. Nenhum trava
+o que já foi entregue. Para cada um fica registrado como está hoje e o caminho que
+sugerimos.
+
+# Como está hoje         Ponto em aberto  Caminho sugerido       O que
+                                                                 depende
+
+1  Hoje o quadro fica    Definir se o quadro Calcular a situação US288 RN004
+
+   Ativo ao publicar, e  muda de situação na consulta a partir e CA11; filtro
+
+   nada muda quando o sozinho quando o do órgão, sem gravar, Situação.
+
+   órgão é extinto ou    órgão é extinto ou como diz a RN004.
+
+   encerrado.            encerrado, e o que As vagas ficam como
+
+                         acontece com as  estão até existir a
+
+                         vagas.           regra.
+
+2  A US288 pede          Definir se os    Manter, pelo padrão    Só o texto da
+                                          do sistema, e          US288.
+   indicadores fixos;    indicadores      atualizar a US.
+
+   seguimos Estruturas acompanham os
+
+   e Unidades, em que filtros ou ficam
+
+   acompanham os         fixos.
+
+   filtros.
+
+                                                                 Page 10 of 11
+# Como está hoje        Ponto em aberto    Caminho sugerido     O que
+                                                                depende
+
+3  Hoje os quadros      Definir se quadros Não somar as vagas Nada; muda
+
+   extintos entram nas extintos ou         de quadros extintos só o número.
+
+   somas dos            encerrados entram ou encerrados.
+
+   indicadores.         nas somas.
+
+4  Pela resposta sobre Confirmar a regra Manter.                Nada hoje
+                                                                (ocupação
+   unidade a desativar: quando a                                zero); só a US.
+
+   vaga livre fica Extinta ocupação das
+
+   na hora; vaga        vagas for
+
+   ocupada fica Em      entregue.
+
+   extinção até vagar.
+
+5  O detalhe da vaga    Definir qual versão A atual, que é a que Só o texto do
+
+   mostra a versão atual mostrar no detalhe vale. Se for útil,  detalhe.
+
+   do quadro; a US pede da vaga.           acrescentar "criada
+
+   a versão de origem.                     na versão X".
+
+6  A coluna "Limites    Definir se o cartão, Sim nos três: um   Junto com a
+
+   DGA" entra na        o filtro e a nova  quadro é             coluna Limites
+
+   próxima sprint. Hoje versão passam a    "desatualizado" pela DGA.
+
+   o cartão "Quadros    considerar         estrutura ou pelos
+
+   desatualizados", o   também os Limites Limites DGA.
+
+   filtro e a ação de nova DGA.
+
+   versão olham só a
+
+   estrutura.
+
+                                                                          Page 11 of 11
+
