@@ -140,7 +140,7 @@ it("apresenta a introdução após os atalhos e abre os detalhes do fluxo", asyn
   ).toBeTruthy();
   expect(
     within(introducao).getByText(
-      /O SICONFORME é um portal de chamados para solicitação de ajustes da folha de pagamento/,
+      /O SICONFORME \(Sistema Inteligente de Conformidade\) é um portal de chamados para solicitação de ajustes da folha de pagamento/,
     ),
   ).toBeTruthy();
   const atalhos = screen.getByRole("region", { name: "Acesso rápido" });
@@ -263,7 +263,7 @@ it("o atalho Painel Gerencial abre a tela analítica já existente", () => {
       .classList.contains("active-route"),
   ).toBe(false);
   expect(
-    screen.getByRole("region", { name: "Fluxo das solicitações" }),
+    screen.getByRole("region", { name: "Situação atual das solicitações" }),
   ).toBeTruthy();
   expect(screen.queryByText("Para você agora")).toBeNull();
 });

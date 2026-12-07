@@ -88,15 +88,15 @@ export function SiconformLoginPage() {
           </Link>
         </div>
       </section>
-      <section className="sc-login-apresentacao" aria-label="SICONFORM">
+      <section className="sc-login-apresentacao" aria-label="SICONFORME">
         <div className="sc-login-marca">
           <img
             className="sc-login-escudo"
             src={logoSiconform}
-            alt="Logo do SICONFORM"
+            alt="Logo do SICONFORME"
           />
           <div className="sc-login-identidade">
-            <p className="sc-login-sigla">SICONFORM</p>
+            <p className="sc-login-sigla">SICONFORME</p>
             <h1>Sistema Inteligente de Conformidade</h1>
             <p>
               Registre solicitações, acompanhe as análises e mantenha a

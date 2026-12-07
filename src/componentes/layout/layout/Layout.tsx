@@ -49,6 +49,7 @@ export interface LayoutSeplagProps {
   topbarExtraContent?: ReactNode;
   topbarAppearanceControl?: ReactNode;
   topbarContextControl?: ReactNode;
+  hideAppSwitcher?: boolean;
 }
 
 export function LayoutSeplag({
@@ -77,6 +78,7 @@ export function LayoutSeplag({
   topbarExtraContent,
   topbarAppearanceControl,
   topbarContextControl,
+  hideAppSwitcher,
 }: Readonly<LayoutSeplagProps>) {
   const [layoutColorMode] = useState("light");
   const [staticMenuInactive, setStaticMenuInactive] = useState(() => {
@@ -233,6 +235,7 @@ export function LayoutSeplag({
           extraContent={topbarExtraContent}
           appearanceControl={topbarAppearanceControl}
           contextControl={topbarContextControl}
+          hideAppSwitcher={hideAppSwitcher}
         />
         <div className="layout-scroll">
           <div className="layout-content">{children ?? <Outlet />}</div>

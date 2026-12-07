@@ -19,6 +19,7 @@ export interface AppTopbarSeplagProps {
   extraContent?: React.ReactNode;
   appearanceControl?: React.ReactNode;
   contextControl?: React.ReactNode;
+  hideAppSwitcher?: boolean;
 }
 export const AppTopbarSeplag = (props: AppTopbarSeplagProps) => {
   return (
@@ -56,10 +57,10 @@ export const AppTopbarSeplag = (props: AppTopbarSeplagProps) => {
           {props.nomeSistema}{props.ambienteSistema !== "Protótipo" && ` - ${props.ambienteSistema}`}
         </span>
         {props.appearanceControl}
-        <AppSwitcherSeplag
+        {!props.hideAppSwitcher && <AppSwitcherSeplag
           items={props.systemas}
           currentSystem={props.nomeSistema}
-        />
+        />}
       </div>
     </div>
   );

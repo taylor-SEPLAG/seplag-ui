@@ -49,7 +49,7 @@ export function PaginaInicialSiconform({
           </h1>
           <p>
             Acompanhe suas solicitações e acesse rapidamente as principais
-            funcionalidades do SICONFORM.
+            funcionalidades do SICONFORME.
           </p>
         </div>
       </header>
@@ -118,7 +118,7 @@ export function PaginaInicialSiconform({
       >
         <div className="sc-home-acesso-titulo">
           <h2 id="sc-home-acesso-titulo">Acesso rápido</h2>
-          <p>Acesse as principais funcionalidades do SICONFORM.</p>
+          <p>Acesse as principais funcionalidades do SICONFORME.</p>
         </div>
         <nav className="sc-home-atalhos" aria-label="Acesso rápido">
           <button
@@ -214,11 +214,11 @@ export function PaginaInicialSiconform({
                   Como funciona o SICONFORME?
                 </h2>
                 <p>
-                  O SICONFORME é um portal de chamados para solicitação de
-                  ajustes da folha de pagamento. Nele, a área Setorial registra
-                  ou responde solicitações, a Conformidade analisa e direciona o
-                  atendimento, e a Folha de Pagamento realiza os ajustes quando
-                  necessário.
+                  O SICONFORME (Sistema Inteligente de Conformidade) é um portal
+                  de chamados para solicitação de ajustes da folha de pagamento.
+                  Nele, a área Setorial registra ou responde solicitações, a
+                  Conformidade analisa e direciona o atendimento, e a Folha de
+                  Pagamento realiza os ajustes quando necessário.
                 </p>
               </div>
             </div>

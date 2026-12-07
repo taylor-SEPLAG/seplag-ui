@@ -722,6 +722,7 @@ export function SiconformPage({
   return (
     <PrototypeSystemPage
       nomeSistema="SICONFORME"
+      hideAppSwitcher
       nomeApresentacao={USUARIO_SICONFORM_LOGADO.nome}
       avatarSrc={corujaSiconform}
       ambienteSistema="Protótipo"
@@ -776,7 +777,7 @@ export function SiconformPage({
             divided
             homeTo="/"
             items={[
-              { label: "SICONFORM", to: "/prototipos/siconform/inicio" },
+              { label: "SICONFORME", to: "/prototipos/siconform/inicio" },
               {
                 label:
                   tela === "novo"
@@ -793,37 +794,6 @@ export function SiconformPage({
               },
             ]}
           />
-        )}
-        {painel && tela === "lista" && (
-          <div className="sc-dash-contexto">
-            <header className="sc-cabecalho">
-              <div className="sc-titulo">
-                <span className="sc-icone">
-                  <i className="pi pi-comments" aria-hidden="true" />
-                </span>
-                <div>
-                  <h1>SICONFORME</h1>
-                  <p>Portal de Solicitações de Ajustes da Folha</p>
-                </div>
-              </div>
-            </header>
-            <div className="sc-fluxo" aria-label="Fluxo de atendimento">
-              <span>
-                <i className="pi pi-building" aria-hidden="true" /> Setorial
-              </span>
-              <i className="pi pi-arrow-right" aria-hidden="true" />
-              <span>
-                <i className="pi pi-check-square" aria-hidden="true" />{" "}
-                Conformidade
-              </span>
-              <i className="pi pi-arrow-right" aria-hidden="true" />
-              <span>
-                <i className="pi pi-wallet" aria-hidden="true" /> Folha de
-                Pagamento
-              </span>
-              <small>Abertura, análise e atendimento em um só lugar.</small>
-            </div>
-          </div>
         )}
         {(erro || inicial.erro) && (
           <div className="sc-aviso sc-aviso--erro" role="alert">
@@ -1130,6 +1100,25 @@ export function SiconformPage({
                     )}
                 </div>
               </section>
+              {(filtrosGerenciais.inicio ||
+                filtrosGerenciais.fim ||
+                filtrosGerenciais.encerradas ||
+                filtrosGerenciais.solicitante ||
+                filtrosGerenciais.acimaMedia) && (
+                <p className="sc-filtros-relacionadas" role="status">
+                  Recorte do painel:{" "}
+                  {filtrosGerenciais.encerradas ? "encerradas" : "abertas"}
+                  {filtrosGerenciais.inicio &&
+                    ` desde ${filtrosGerenciais.inicio.split("-").reverse().join("/")}`}
+                  {filtrosGerenciais.fim &&
+                    ` até ${filtrosGerenciais.fim.split("-").reverse().join("/")}`}
+                  {filtrosGerenciais.solicitante &&
+                    ` · Solicitante: ${filtrosGerenciais.solicitante}`}
+                  {filtrosGerenciais.acimaMedia &&
+                    " · Acima do tempo médio de atendimento"}
+                  . Use “Limpar filtro” para consultar todos os registros.
+                </p>
+              )}
               <div className="sc-lista-topo">
                 {soAndamento && (
                   <span className="sc-tag sc-tag--azul">Em andamento</span>

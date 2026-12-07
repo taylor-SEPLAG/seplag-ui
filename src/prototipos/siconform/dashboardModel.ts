@@ -5,6 +5,7 @@ import {
   type Area,
   type Chamado,
 } from "./model";
+import { dataEncerramento, diaCuiaba } from "./solicitacaoMetrics";
 
 export const DIAS_SEM_MOVIMENTACAO = 5;
 export function semMovimentacao(chamado: Chamado, agora = Date.now()): boolean {
@@ -24,6 +25,11 @@ export interface FiltrosGerenciais {
   orgao: string;
   origem: string;
   parados: boolean;
+  inicio: string;
+  fim: string;
+  solicitante: string;
+  encerradas: boolean;
+  acimaMedia: string;
 }
 export const filtrosGerenciaisVazios: FiltrosGerenciais = {
   minhas: false,
@@ -34,6 +40,11 @@ export const filtrosGerenciaisVazios: FiltrosGerenciais = {
   orgao: "",
   origem: "",
   parados: false,
+  inicio: "",
+  fim: "",
+  solicitante: "",
+  encerradas: false,
+  acimaMedia: "",
 };
 export function filtrosDoPainel(
   parametros: URLSearchParams,
@@ -50,6 +61,11 @@ export function filtrosDoPainel(
     orgao: parametros.get("orgao") ?? "",
     origem: parametros.get("origem") ?? "",
     parados: parametros.get("parados") === "1",
+    inicio: parametros.get("inicio") ?? "",
+    fim: parametros.get("fim") ?? "",
+    solicitante: parametros.get("solicitante") ?? "",
+    encerradas: parametros.get("encerradas") === "1",
+    acimaMedia: parametros.get("acimaMedia") ?? "",
   };
 }
 export function atendeFiltrosGerenciais(
@@ -59,6 +75,9 @@ export function atendeFiltrosGerenciais(
 ): boolean {
   const normalizar = (valor: string) =>
     valor.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+  const data = diaCuiaba(
+    filtros.encerradas ? (dataEncerramento(chamado) ?? "") : chamado.criadoEm,
+  );
   return (
     (!filtros.minhas ||
       pertenceAoUsuario(chamado) ||
@@ -73,7 +92,15 @@ export function atendeFiltrosGerenciais(
     (!filtros.orgao ||
       normalizar(chamado.orgao) === normalizar(filtros.orgao)) &&
     (!filtros.origem || origemSolicitacao(chamado) === filtros.origem) &&
-    (!filtros.parados || semMovimentacao(chamado, agora))
+    (!filtros.parados || semMovimentacao(chamado, agora)) &&
+    (!filtros.solicitante ||
+      normalizar(chamado.solicitante) === normalizar(filtros.solicitante)) &&
+    (!filtros.encerradas || encerrado(chamado)) &&
+    (!filtros.inicio || (Boolean(data) && data >= filtros.inicio)) &&
+    (!filtros.fim || (Boolean(data) && data <= filtros.fim)) &&
+    (!filtros.acimaMedia ||
+      (!encerrado(chamado) &&
+        agora - Date.parse(chamado.criadoEm) > Number(filtros.acimaMedia)))
   );
 }
 export function percentual(quantidade: number, total: number): string {
@@ -113,7 +140,7 @@ export interface GrupoGerencial {
   quantidade: number;
 }
 
-function agrupar(
+export function agrupar(
   chamados: Chamado[],
   chave: (item: Chamado) => string,
 ): GrupoGerencial[] {
