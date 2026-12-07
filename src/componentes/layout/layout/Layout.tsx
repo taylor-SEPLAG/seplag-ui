@@ -48,6 +48,7 @@ export interface LayoutSeplagProps {
   profileExtraActions?: ReactNode;
   topbarExtraContent?: ReactNode;
   topbarAppearanceControl?: ReactNode;
+  topbarContextControl?: ReactNode;
 }
 
 export function LayoutSeplag({
@@ -75,6 +76,7 @@ export function LayoutSeplag({
   profileExtraActions,
   topbarExtraContent,
   topbarAppearanceControl,
+  topbarContextControl,
 }: Readonly<LayoutSeplagProps>) {
   const [layoutColorMode] = useState("light");
   const [staticMenuInactive, setStaticMenuInactive] = useState(() => {
@@ -230,6 +232,7 @@ export function LayoutSeplag({
           searchMenuItems={compactNavigation ? menuItems : undefined}
           extraContent={topbarExtraContent}
           appearanceControl={topbarAppearanceControl}
+          contextControl={topbarContextControl}
         />
         <div className="layout-scroll">
           <div className="layout-content">{children ?? <Outlet />}</div>

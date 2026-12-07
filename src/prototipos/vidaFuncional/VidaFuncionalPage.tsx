@@ -118,13 +118,20 @@ function detalhes(e: Evento):Record<string,Record<string,string>> {
       )] as const)
       .filter(([, campos]) => Object.keys(campos).length > 0),
   );
+  const vinculoDoEvento = vinculos.find(vinculo => vinculo.id === e.vinculoId);
+  if (e.tipo === 'Ingresso' && vinculoDoEvento && ['Residente Técnico', 'Bolsista', 'Estagiário'].includes(vinculoDoEvento.tipo)) {
+    secoes['Detalhes do Exercício'] = {
+      ...secoes['Detalhes do Exercício'],
+      'Data fim do exercício': secoes['Detalhes do Exercício']?.['Data fim do exercício'] ?? dataBR(vinculoDoEvento.fim),
+    };
+  }
   if(e.tipo==='Ingresso'&&secoes['Dados do Ingresso']) {
     const ingresso={...secoes['Dados do Ingresso']};
     if(ingresso['Meio de ingresso']==='Processo Seletivo'&&!ingresso['Data da convocação']) {
       ingresso['Data da convocação']='—';
     }
     const funcionais=secoes['Dados Funcionais']??{};
-    const exercicio=['Jornada','Referência','Data da posse','Data de início do efetivo exercício'];
+    const exercicio=['Jornada','Referência','Data da posse','Data de início do efetivo exercício','Data fim do exercício'];
     const origem=['Origem do novo vínculo','Vínculo anterior'];
     const selecionar=(dados:Record<string,string>,chaves:string[])=>Object.fromEntries(chaves.filter(chave=>chave in dados).map(chave=>[chave,dados[chave]]));
     return {
@@ -134,13 +141,13 @@ function detalhes(e: Evento):Record<string,Record<string,string>> {
         ...selecionar(ingresso,['Cargo/Função']),
         ...Object.fromEntries(Object.entries(funcionais).filter(([chave])=>!['Matrícula','Número do vínculo',...exercicio,...origem].includes(chave))),
       },
-      'Detalhes do Exercício':selecionar(funcionais,exercicio),
+      'Detalhes do Exercício':{...selecionar(funcionais,exercicio),...secoes['Detalhes do Exercício']},
       'Origem e Registro':{
         ...selecionar(funcionais,origem),
         'Data/hora do registro':`${dataBR(e.registradoEm)} ${e.registradoEm.slice(11,19)}`,
         'Responsável': e.responsavel || '—',
       },
-      ...Object.fromEntries(Object.entries(secoes).filter(([titulo])=>!['Dados do Ingresso','Dados Funcionais'].includes(titulo))),
+      ...Object.fromEntries(Object.entries(secoes).filter(([titulo])=>!['Dados do Ingresso','Dados Funcionais','Detalhes do Exercício'].includes(titulo))),
     };
   }
   return {

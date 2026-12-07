@@ -1,3 +1,5 @@
+import { SiconformLoginPage } from "./prototipos/siconform/SiconformLoginPage";
+import { SiconformPage } from "./prototipos/siconform/SiconformPage";
 import { GestaoCiclosPage, EditarCicloPage, VisualizarCicloPage } from './prototipos/cronograma/GestaoCiclosPage';
 import { PrototiposFolhaPesosAbrangenciasPage } from "./prototipos/PrototiposPage";
 import { FichaFinanceiraV2Page } from "./prototipos/fichaFinanceiraV2/FichaFinanceiraV2Page";
@@ -144,7 +146,6 @@ import {
   PrototiposDocumentosVinculadosPage,
   PrototiposEstruturaOrganizacionalPage,
   PrototiposSituacaoVigenciaPage,
-  PrototiposConformidadePage,
   PrototiposConsignadoPage,
   PrototiposContagemTempoPage,
   PrototiposESocialPage,
@@ -348,6 +349,9 @@ function HomePage() {
             <div className="action-buttons">
               <Link to="/prototipos" className="btn-primary">
                 Abrir protótipos
+              </Link>
+              <Link to="/prototipos/siconform/login" className="btn-primary">
+                SICONFORM
               </Link>
               <Link to="/docs" className="btn-secondary">
                 Ver documentação
@@ -1646,6 +1650,7 @@ function CalendarioPage() {
 function App() {
   return (
     <Routes>
+      <Route path="/prototipos/siconform/login" element={<SiconformLoginPage />} />
       <Route path="/" element={<HomePage />} />
       <Route path="/calendario/*" element={<CalendarioPage />} />
       <Route path="/prototipos" element={<PrototiposPage />} />
@@ -2027,6 +2032,8 @@ function App() {
       <Route path="/prototipos/sigep/parametrizacao-licencas/:id/visualizar" element={<ParametrizacaoLicencasFormPage visualizar />} />
       <Route path="/prototipos/sigep/parametrizacao-licencas/:id/clonar" element={<ParametrizacaoLicencasFormPage clonar />} />
       <Route path="/prototipos/sigep/ferias" element={<PrototiposFeriasPage />} />
+      {/* Fora de /ferias: o menu marca por prefixo e acenderia também "Concessão de Férias". */}
+      <Route path="/prototipos/sigep/aprovacoes-ferias" element={<PrototiposFeriasPage pagina="aprovacoes" />} />
       <Route path="/prototipos/sigep/ferias/nova/individual" element={<FeriasIndividualPage />} />
       <Route path="/prototipos/sigep/ferias/nova/coletiva" element={<FeriasColetivaPage />} />
       <Route path="/prototipos/sigep/ferias/nova/lote" element={<FeriasLotePage />} />
@@ -2474,8 +2481,10 @@ function App() {
       />
       <Route
         path="/prototipos/conformidade"
-        element={<PrototiposConformidadePage />}
+        element={<SiconformPage key="siconform-painel" painel />}
       />
+      <Route path="/prototipos/siconform" element={<SiconformPage key="siconform-painel" painel />} />
+      <Route path="/prototipos/siconform/chamados" element={<SiconformPage key="siconform-chamados" />} />
       <Route path="/prototipos/auditoria" element={<PrototiposAuditoriaPage />} />
       <Route path="/docs" element={<DocsLayout />}>
         <Route path=":id" element={<DocsRenderer />} />

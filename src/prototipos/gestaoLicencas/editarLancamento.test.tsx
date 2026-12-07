@@ -11,8 +11,8 @@ it("abre a justificativa ao editar e salva o motivo com o documento do registro"
   const registro = registrosLicencas[0];
   render(<MemoryRouter><GestaoLicencasContent registros={[registro]} /></MemoryRouter>);
   fireEvent.click(screen.getByRole("button", { name: `Ações de ${registro.nome}` }));
-  fireEvent.click(await screen.findByText("Editar"));
-  const modal = await screen.findByRole("dialog", { name: "Editar Lançamento" });
+  fireEvent.click(await screen.findByText("Retificar"));
+  const modal = await screen.findByRole("dialog", { name: "Retificar Lançamento" });
   expect(modal.textContent).toContain(registro.nome);
   fireEvent.change(screen.getByLabelText(/Justificativa/), { target: { value: "Correção solicitada pelo servidor" } });
   fireEvent.click(screen.getByRole("button", { name: "Salvar" }));

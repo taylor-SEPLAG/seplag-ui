@@ -154,6 +154,74 @@ export function validarAntecedencia(
   return sucesso();
 }
 
+// --- RN004/RN006 (US Solicitar Individual): padrões de parcelamento do período aquisitivo ---
+/** Padrões do Decreto 656/2020, art. 5º (alterado pelo Decreto 704/2024): 1x30, 3x10, 2x15 e
+ * 10+20 / 20+10 (mesmo conjunto de dias, em qualquer ordem). */
+export const PADROES_PARCELAMENTO: readonly number[][] = [[30], [10, 10, 10], [15, 15], [10, 20]];
+const BASE_PERIODO_AQUISITIVO = 30;
+
+/** Retira os elementos de `parte` de `todo` (multiconjunto); null se `parte` não couber. */
+function semOsDias(todo: readonly number[], parte: readonly number[]): number[] | null {
+  const resto = [...todo];
+  for (const dias of parte) {
+    const i = resto.indexOf(dias);
+    if (i === -1) return null;
+    resto.splice(i, 1);
+  }
+  return resto;
+}
+
+/** As parcelas (já lançadas + novas) cabem em algum padrão (1x30, 3x10, 2x15 ou 10+20/20+10)?
+ * Não olha o saldo que sobra — usado no recesso do Estagiário, cuja sobra pode ser qualquer valor. */
+export function cabeEmPadraoParcelamento(diasParcelas: readonly number[]): boolean {
+  if (diasParcelas.length > 3) return false;
+  return PADROES_PARCELAMENTO.some((padrao) => semOsDias(padrao, diasParcelas) !== null);
+}
+
+/** Existe sub-multiconjunto de `valores` que soma exatamente `alvo`? */
+function existeSubconjuntoComSoma(valores: readonly number[], alvo: number): boolean {
+  if (alvo === 0) return true;
+  if (alvo < 0 || !valores.length) return false;
+  const [primeiro, ...demais] = valores;
+  return existeSubconjuntoComSoma(demais, alvo - primeiro) || existeSubconjuntoComSoma(demais, alvo);
+}
+
+/**
+ * RN004 e RN006 — O parcelamento do período aquisitivo precisa caber em um dos padrões e o saldo
+ * que sobra precisa ser zero ou completar o padrão. `saldoAntes` é o saldo do período antes deste
+ * lançamento (os dias já consumidos por outros lançamentos também fazem parte do padrão).
+ * Exemplos com saldo 30: 10 → ok (sobra 20 = 20 ou 10+10); 15+10 → bloqueia; 20+10 → ok.
+ * Períodos com base diferente de 30 dias (ex.: saldo acima de 30) não são avaliados aqui.
+ */
+export function validarPadraoParcelamento(diasParcelas: readonly number[], saldoAntes: number): ResultadoRegra {
+  if (saldoAntes > BASE_PERIODO_AQUISITIVO || saldoAntes <= 0) return sucesso();
+  const total = diasParcelas.reduce((s, d) => s + d, 0);
+  const jaConsumido = BASE_PERIODO_AQUISITIVO - saldoAntes;
+  const sobra = saldoAntes - total;
+  const cabe = sobra >= 0 && PADROES_PARCELAMENTO.some((padrao) => {
+    const resto = semOsDias(padrao, diasParcelas);
+    // O resto do padrão = dias já consumidos antes + dias que ainda sobram no período.
+    return resto !== null && existeSubconjuntoComSoma(resto, jaConsumido);
+  });
+  if (!cabe) {
+    return falha(
+      CodigoErroAgendamento.COMBINACAO_NAO_PERMITIDA,
+      "Parcelamento fora dos padrões permitidos (1x30, 3x10, 2x15, 10+20 ou 20+10 — Decreto 656/2020, art. 5º). " +
+        "O saldo que sobra no período precisa ser zero ou completar um desses padrões.",
+    );
+  }
+  return sucesso();
+}
+
+/**
+ * RN005 — Intervalo entre duas parcelas consecutivas do mesmo período aquisitivo: 0 dia (a
+ * seguinte começa no dia seguinte ao fim da anterior) ou, no mínimo, 10 dias corridos.
+ * `gap` = dias corridos livres entre o fim de uma e o início da outra.
+ */
+export function intervaloEntreParcelasValido(gap: number): boolean {
+  return gap === 0 || gap >= 10;
+}
+
 // --- RN017 (US302 — Tela Inicial): prazos do agendamento pelo mês do usufruto ---
 const DIA_LIMITE_REGISTRO = 5; // registro até o dia 05 do mês anterior ao início do usufruto
 const DIA_LIMITE_VALIDACAO = 9; // chefia aprova até o dia 09 desse mesmo mês
@@ -209,7 +277,9 @@ export function validarPeriodoAquisitivoCompletado(
   periodo: PeriodoAquisitivoInfo,
   hoje: string,
 ): ResultadoRegra {
-  if (!periodo.fim || periodo.fim > hoje) {
+  // RN015: o período só está completado no dia seguinte ao seu fim (ex.: fim em 08/12 → agenda a
+  // partir de 09/12); no próprio dia do fim ainda está em curso.
+  if (!periodo.fim || periodo.fim >= hoje) {
     return falha(
       CodigoErroAgendamento.PERIODO_AQUISITIVO_EM_CURSO,
       "Não é possível agendar férias de período aquisitivo ainda em curso. O período precisa estar completado.",

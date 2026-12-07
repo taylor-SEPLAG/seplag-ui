@@ -18,6 +18,7 @@ export interface AppTopbarSeplagProps {
   searchMenuItems?: IMenuSeplag[];
   extraContent?: React.ReactNode;
   appearanceControl?: React.ReactNode;
+  contextControl?: React.ReactNode;
 }
 export const AppTopbarSeplag = (props: AppTopbarSeplagProps) => {
   return (
@@ -42,6 +43,7 @@ export const AppTopbarSeplag = (props: AppTopbarSeplagProps) => {
       {props.searchMenuItems && <GlobalSearch items={props.searchMenuItems} />}
       {props.extraContent}
       <div className="layout-topbar-module" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+        {props.contextControl}
         {props.ambienteSistema === "Protótipo" && (
           <span className={styles["prototype-badge"]}>
             <Blocks size={16} aria-hidden="true" className={styles["prototype-icon"]} />

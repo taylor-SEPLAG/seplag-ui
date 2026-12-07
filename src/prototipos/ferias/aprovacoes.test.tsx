@@ -11,7 +11,8 @@ import { criarExcelAprovacoes } from './exportarAprovacoes';
 beforeEach(() => {localStorage.clear();localStorage.setItem('prototype-ferias-perfil','DRE / RH Central');localStorage.setItem(STORAGE_KEY,JSON.stringify(registrosBase.map(r => r.id === 9 || r.id === 11 ? {...r,dataLimiteValidacaoChefia:'2099-11-15'} : r)));});
 afterEach(() => {cleanup();vi.useRealTimers();vi.restoreAllMocks();localStorage.clear();});
 const pendentes=registrosBase.filter(r => [9,10,11].includes(r.id));
-function montar() {render(<MemoryRouter><PrototiposFeriasPage /></MemoryRouter>);fireEvent.click(screen.getByRole('button',{name:/Aprovações/}));}
+// As aprovações são uma página própria ("Aprovações de Férias", no menu lateral), não mais uma aba.
+function montar() {render(<MemoryRouter><PrototiposFeriasPage pagina="aprovacoes" /></MemoryRouter>);}
 it('mostra os três exemplos e as colunas na ordem solicitada, com alerta de validade', () => {
   // Relógio fixo: os prazos dos mocks seguem a RN017 (dia 09 do mês anterior ao usufruto) e a
   // contagem de pendentes depende da data de hoje.
@@ -78,6 +79,8 @@ it('valida mediante confirmação e preserva a integração de benefícios do re
   expect(within(screen.getByRole('table',{name:'Solicitações de férias para aprovação'})).queryByText('Beatriz Andrade Correia')).toBeNull();
 });
 it('respeita a avaliação em bloco ao acionar uma linha de lote', () => {
+  // Relógio fixo antes do prazo de 15/11/2026; sem isso o lote já aparece como prazo expirado.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 8, 12) });
   const grupo=pendentes.slice(0,2).map(r => ({...r,tipo:'Lote' as const,loteId:'LOTE-TESTE',orgaoColetivo:'SEDUC' as const,dataLimiteValidacaoChefia:'2026-11-15'}));
   localStorage.setItem('prototype-ferias-perfil','DRE / RH Central');
   localStorage.setItem(STORAGE_KEY,JSON.stringify(grupo));

@@ -8,7 +8,58 @@ import {
   validarSemSobreposicao,
   prazosAgendamento,
   validarPrazoRegistroFerias,
+  validarPadraoParcelamento,
+  intervaloEntreParcelasValido,
 } from "./regrasAgendamento";
+import { duracoesPermitidas, ehProfessorEducacaoBasicaEmEscola } from "./regrasFerias";
+
+describe("RN004/RN006 — Padrões de parcelamento (1x30, 3x10, 2x15, 10+20)", () => {
+  it.each([[[30]], [[10, 10, 10]], [[15, 15]], [[10, 20]], [[20, 10]]])("aceita o padrão completo %j", (dias) => {
+    expect(validarPadraoParcelamento(dias, 30).sucesso).toBe(true);
+  });
+
+  it("aceita lançamento parcial cujo saldo restante completa um padrão", () => {
+    expect(validarPadraoParcelamento([10], 30).sucesso).toBe(true); // sobra 20 (20 ou 10+10)
+    expect(validarPadraoParcelamento([15], 30).sucesso).toBe(true); // sobra 15
+    expect(validarPadraoParcelamento([20], 30).sucesso).toBe(true); // sobra 10
+    expect(validarPadraoParcelamento([10, 10], 30).sucesso).toBe(true); // sobra 10
+  });
+
+  it("bloqueia combinações fora dos padrões", () => {
+    expect(validarPadraoParcelamento([15, 10], 30).erro_codigo).toBe(CodigoErroAgendamento.COMBINACAO_NAO_PERMITIDA);
+    expect(validarPadraoParcelamento([20, 10, 10], 30).sucesso).toBe(false);
+  });
+
+  it("considera os dias já consumidos do período por outros lançamentos", () => {
+    // 10 já consumidos (saldo 20): 20 completa 10+20; 15 não forma padrão com o 10 anterior.
+    expect(validarPadraoParcelamento([20], 20).sucesso).toBe(true);
+    expect(validarPadraoParcelamento([10], 20).sucesso).toBe(true);
+    expect(validarPadraoParcelamento([15], 20).sucesso).toBe(false);
+  });
+});
+
+describe("RN005 — Intervalo entre parcelas", () => {
+  it("aceita 0 dia ou, no mínimo, 10 dias corridos", () => {
+    expect(intervaloEntreParcelasValido(0)).toBe(true);
+    expect(intervaloEntreParcelasValido(10)).toBe(true);
+    expect(intervaloEntreParcelasValido(25)).toBe(true);
+  });
+
+  it("bloqueia intervalo entre 1 e 9 dias ou sobreposição", () => {
+    expect(intervaloEntreParcelasValido(1)).toBe(false);
+    expect(intervaloEntreParcelasValido(9)).toBe(false);
+    expect(intervaloEntreParcelasValido(-1)).toBe(false);
+  });
+});
+
+describe("RN022 — Professor da Educação Básica em unidade escolar", () => {
+  it("restringe a 15 e 30 dias só quando em exercício em unidade escolar", () => {
+    expect(ehProfessorEducacaoBasicaEmEscola("SEDUC/MT", "Professor", "Escola Estadual Marechal Rondon")).toBe(true);
+    expect(ehProfessorEducacaoBasicaEmEscola("SEDUC/MT", "Professor", "Diretoria Regional de Educação")).toBe(false);
+    expect(duracoesPermitidas(30, "SEDUC/MT", "Professor", "Diretoria Regional de Educação")).toEqual([30, 20, 15, 10]);
+    expect(duracoesPermitidas(30, "SEDUC/MT", "Professor", "EE Tiradentes")).toEqual([30, 15]);
+  });
+});
 
 describe("RN017 — Prazos do agendamento pelo mês do usufruto", () => {
   it("registro até o dia 05 e validação até o dia 09 do mês anterior ao usufruto", () => {
@@ -116,6 +167,11 @@ describe("RN-AGD-06 — Período aquisitivo completado", () => {
   it("bloqueia período ainda em curso (fim no futuro)", () => {
     const r = validarPeriodoAquisitivoCompletado({ inicio: "2026-01-01", fim: "2026-12-31" }, "2026-10-26");
     expect(r.erro_codigo).toBe(CodigoErroAgendamento.PERIODO_AQUISITIVO_EM_CURSO);
+  });
+
+  it("RN015: no próprio dia do fim o período ainda está em curso; no dia seguinte já pode", () => {
+    expect(validarPeriodoAquisitivoCompletado({ inicio: "2025-12-09", fim: "2026-12-08" }, "2026-12-08").sucesso).toBe(false);
+    expect(validarPeriodoAquisitivoCompletado({ inicio: "2025-12-09", fim: "2026-12-08" }, "2026-12-09").sucesso).toBe(true);
   });
 
   it("bloqueia quando o fim do período aquisitivo é indeterminado", () => {

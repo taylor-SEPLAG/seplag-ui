@@ -1,0 +1,267 @@
+.sc-login {
+  --sc-login-azul: #232c77;
+  --sc-login-azul-hover: #1b225e;
+  --sc-login-texto: #343b60;
+  --sc-login-borda: #cbd0e5;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: #f5f6fb;
+  color: var(--sc-login-texto);
+  font-size: 1rem;
+}
+.sc-login-apresentacao {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: left;
+  padding: clamp(28px, 5vw, 72px);
+  background: var(--sc-login-azul);
+  color: #fff;
+}
+.sc-login-apresentacao::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("./circuitos-login.svg") center / cover no-repeat;
+  opacity: 0.08;
+  pointer-events: none;
+}
+.sc-login-logo {
+  width: 240px;
+  max-width: 100%;
+  height: 64px;
+  object-fit: contain;
+  object-position: left;
+}
+.sc-login-identidade {
+  max-width: 510px;
+  padding-block: 48px;
+}
+.sc-login-marca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 760px;
+}
+.sc-login-escudo {
+  filter: brightness(0) invert(1);
+  display: block;
+  width: clamp(100px, 10vw, 160px);
+  height: auto;
+  flex-shrink: 0;
+}
+.sc-login-marca .sc-login-identidade {
+  min-width: 0;
+}
+@media (max-width: 480px) {
+  .sc-login-marca {
+    gap: 8px;
+  }
+  .sc-login-escudo {
+    width: 72px;
+  }
+}
+.sc-login-sigla {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.sc-login-identidade h1 {
+  color: #fff;
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  line-height: 1.2;
+  margin: 16px 0;
+}
+.sc-login-identidade p {
+  line-height: 1.65;
+}
+.sc-login-institucional {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.sc-login-acesso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 40px 24px;
+}
+.sc-login-painel {
+  width: 100%;
+  max-width: 440px;
+  padding: 36px;
+  background: #fff;
+  border: 1px solid #dce0ef;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px #232c770a;
+}
+.sc-login-ambiente {
+  display: inline-block;
+  padding: 6px 10px;
+  color: var(--sc-login-azul);
+  background: #eef0fa;
+  border-radius: 20px;
+  font-size: 0.875rem;
+}
+.sc-login-painel h2 {
+  text-align: center;
+  font-size: 1.65rem;
+  margin: 24px 0 4px;
+  color: var(--sc-login-azul);
+}
+.sc-login-painel > p {
+  margin-top: 0;
+  text-align: center;
+  line-height: 1.5;
+  margin-bottom: 28px;
+}
+.sc-login-painel form {
+  display: flex;
+  flex-direction: column;
+}
+.sc-login-painel label {
+  font-size: 0.875rem;
+  margin-bottom: 8px;
+}
+.sc-login-painel label span {
+  color: #d43445;
+}
+.sc-login-painel input {
+  width: 100%;
+  height: 44px;
+  border: 1px solid var(--sc-login-borda);
+  border-radius: 4px;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--sc-login-texto);
+  background: #fff;
+  box-sizing: border-box;
+}
+.sc-login-painel input::placeholder {
+  color: #737b96;
+}
+.sc-login-painel input:focus-visible,
+.sc-login-senha button:focus-visible,
+.sc-login-voltar:focus-visible {
+  outline: 2px solid var(--sc-login-azul);
+  outline-offset: 2px;
+}
+.sc-login-painel > form > input {
+  margin-bottom: 22px;
+}
+.sc-login-senha {
+  position: relative;
+}
+.sc-login-senha input {
+  padding-right: 48px;
+}
+.sc-login-senha button {
+  position: absolute;
+  inset: 2px 2px 2px auto;
+  width: 40px;
+  background: transparent;
+  border: 0;
+  color: var(--sc-login-azul);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.sc-login-aviso {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #626b86;
+  margin: 20px 0;
+}
+.sc-login-painel .p-button {
+  width: 100%;
+  background: var(--sc-login-azul);
+  color: #fff;
+  justify-content: center;
+}
+.sc-login-voltar {
+  display: block;
+  text-align: center;
+  color: var(--sc-login-azul);
+  margin-top: 24px;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .sc-login {
+    grid-template-columns: 1fr;
+  }
+  .sc-login-apresentacao {
+    padding: 24px;
+  }
+  .sc-login-logo {
+    height: 48px;
+  }
+  .sc-login-identidade {
+    padding-block: 24px 0;
+    max-width: none;
+  }
+  .sc-login-institucional {
+    display: none;
+  }
+  .sc-login-identidade h1 {
+    font-size: 1.6rem;
+  }
+  .sc-login-acesso {
+    padding: 24px 16px;
+  }
+  .sc-login-painel {
+    padding: 24px;
+  }
+}
+
+.sc-login-logo-acesso {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.sc-login-esqueci-senha {
+  align-self: flex-end;
+  margin-top: 8px;
+  margin-bottom: 20px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--sc-login-azul);
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.sc-login-esqueci-senha:focus-visible {
+  outline: 2px solid var(--sc-login-azul);
+  outline-offset: 2px;
+}
+.sc-login-recuperacao {
+  margin: 12px 0 0;
+  padding: 12px;
+  border-radius: 4px;
+  background: #eef0fa;
+  color: var(--sc-login-texto);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.sc-login-painel .p-button:enabled:hover,
+.sc-login-painel .p-button:enabled:active {
+  background: var(--sc-login-azul-hover);
+}
+.sc-login-voltar:hover,
+.sc-login-esqueci-senha:hover {
+  color: var(--sc-login-azul-hover);
+}
+.sc-login-painel input:focus-visible {
+  border-color: var(--sc-login-azul);
+}
