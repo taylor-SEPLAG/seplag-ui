@@ -108,6 +108,7 @@ const AppSubmenuItemSeplag = ({
       <>
         <i className={item.icon}></i>
         <span style={item.disabled ? { textDecoration: "line-through", opacity: 0.65 } : undefined}>{item.label}</span>
+        {item.badge}
         {submenuIcon}
       </>
     );

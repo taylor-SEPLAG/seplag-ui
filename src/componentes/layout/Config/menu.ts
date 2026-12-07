@@ -10,6 +10,7 @@ export interface IMenuSeplag {
   visibleOnRouter?: boolean
   visibleOnMenu?: boolean
   badgeStyleClass?: string
+  badge?: React.ReactNode
   permissionKeys?: string[] | null
   disabled?: boolean
 }

@@ -1,4 +1,6 @@
-export const USUARIO_SICONFORM_LOGADO = { nome: "ROBERTO JUNIOR" };
+export const USUARIO_SICONFORM_LOGADO: { nome: string; orgao?: string } = {
+  nome: "ROBERTO JUNIOR",
+};
 export const AREAS = [
   "Setorial",
   "Conformidade",
@@ -11,6 +13,7 @@ export const SITUACOES = [
   "Aguardando Setorial",
   "Encaminhado a Folha",
   "Em Atendimento",
+  "Corrigido",
   "Concluido",
   "Cancelado",
 ] as const;
@@ -18,13 +21,14 @@ export type Situacao = (typeof SITUACOES)[number];
 export function normalizarSituacao(valor: unknown): Situacao | undefined {
   if (typeof valor !== "string") return undefined;
   const anteriores: Record<string, Situacao> = {
+    Corrigdo: "Corrigido",
     "Em aberto": "Aberto",
     Aberto: "Aberto",
     "Em análise": "Em Analise",
     "Encaminhado à Folha": "Encaminhado a Folha",
     "Em atendimento": "Em Atendimento",
     Concluído: "Concluido",
-    "Aguardando validação": "Em Analise",
+    "Aguardando validação": "Corrigido",
   };
   return (
     anteriores[valor] ??
@@ -32,8 +36,9 @@ export function normalizarSituacao(valor: unknown): Situacao | undefined {
   );
 }
 export const PRIORIDADES = ["Alta", "Média", "Baixa"] as const;
-export type Prioridade = (typeof PRIORIDADES)[number];
+export type Prioridade = (typeof PRIORIDADES)[number] | "";
 export function normalizarPrioridade(valor: string): Prioridade {
+  if (valor === "") return "";
   const chave = String(valor ?? "")
     .trim()
     .normalize("NFD")
@@ -52,6 +57,7 @@ export interface Interacao {
   id: string;
   data: string;
   area: Area;
+  destino?: Area;
   autor: string;
   acao: string;
   mensagem: string;
@@ -82,11 +88,25 @@ export interface Chamado extends DadosChamado {
   atualizadoEm: string;
   historico: Interacao[];
 }
+export function pertenceAoUsuario(
+  chamado: Chamado,
+  usuario = USUARIO_SICONFORM_LOGADO,
+): boolean {
+  const normalizar = (valor: string) =>
+    valor.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+  return (
+    normalizar(chamado.solicitante) === normalizar(usuario.nome) ||
+    Boolean(
+      usuario.orgao?.trim() &&
+      normalizar(chamado.orgao) === normalizar(usuario.orgao),
+    )
+  );
+}
 export const STORAGE = "sigep.siconform.chamados.v1";
 export const vazio = (): DadosChamado => ({
   assunto: "",
   tipo: "Ajuste de folha",
-  prioridade: "Média",
+  prioridade: "",
   solicitante: "",
   orgao: "",
   numeroFolha: "",
@@ -102,7 +122,7 @@ export const vazio = (): DadosChamado => ({
 export const encerrado = (chamado: Chamado) =>
   ["Concluido", "Cancelado"].includes(chamado.situacao);
 export function validar(dados: DadosChamado): string | undefined {
-  if (!PRIORIDADES.includes(dados.prioridade))
+  if (dados.prioridade && !PRIORIDADES.includes(dados.prioridade))
     return "Selecione uma prioridade válida.";
   if (
     ![
@@ -137,9 +157,15 @@ export function criar(
   area: Area,
   agora = new Date().toISOString(),
   anexos: Anexo[] = [],
+  destino: "Setorial" | "Folha de Pagamento" = "Folha de Pagamento",
 ): Chamado {
   const erro = validar(dados);
   if (erro) throw new Error(erro);
+  if (
+    area === "Conformidade" &&
+    !["Setorial", "Folha de Pagamento"].includes(destino)
+  )
+    throw new Error("Selecione Setorial ou Folha de Pagamento como destino.");
   if (area !== "Setorial" && area !== "Conformidade")
     throw new Error(
       "A abertura da solicitação é realizada pela Setorial ou Conformidade.",
@@ -166,10 +192,16 @@ export function criar(
   if (limpos.escopo !== "Grupo de eleitos") limpos.grupoEleitos = "";
   return {
     ...limpos,
+    prioridade: area === "Conformidade" ? limpos.prioridade : "",
     id: crypto.randomUUID(),
     protocolo: `SC-${ano}-${String(sequencia).padStart(4, "0")}`,
-    situacao: "Aberto",
-    responsavel: "Conformidade",
+    situacao:
+      area === "Conformidade"
+        ? destino === "Setorial"
+          ? "Aguardando Setorial"
+          : "Encaminhado a Folha"
+        : "Aberto",
+    responsavel: area === "Conformidade" ? destino : "Conformidade",
     criadoEm: agora,
     atualizadoEm: agora,
     historico: [
@@ -179,9 +211,27 @@ export function criar(
         area,
         autor: limpos.solicitante,
         acao: "Solicitação aberta",
+        destino: area === "Conformidade" ? destino : "Conformidade",
         mensagem: limpos.descricao,
         anexos,
       },
+      ...(area === "Conformidade"
+        ? [
+            {
+              id: crypto.randomUUID(),
+              data: agora,
+              area,
+              autor: limpos.solicitante,
+              acao:
+                destino === "Setorial"
+                  ? "Solicitar complemento"
+                  : "Encaminhar à Folha",
+              destino,
+              mensagem: limpos.descricao,
+              anexos: [],
+            },
+          ]
+        : []),
     ],
   };
 }
@@ -225,15 +275,22 @@ export const ACOES = {
     rotulo: "Enviar para validação",
     area: "Folha de Pagamento",
     de: ["Em Atendimento"],
-    para: "Em Analise",
+    para: "Corrigido",
     destino: "Conformidade",
   },
   concluir: {
     rotulo: "Concluir solicitação",
     area: "Conformidade",
-    de: ["Em Analise"],
+    de: ["Em Analise", "Corrigido"],
     para: "Concluido",
     destino: "Conformidade",
+  },
+  devolver: {
+    rotulo: "Devolver à Folha",
+    area: "Conformidade",
+    de: ["Corrigido"],
+    para: "Encaminhado a Folha",
+    destino: "Folha de Pagamento",
   },
   cancelar: {
     rotulo: "Cancelar solicitação",
@@ -268,6 +325,10 @@ export function movimentar(
     throw new Error("Informe seu nome e a mensagem ou parecer.");
   if (mensagem.length > 5000)
     throw new Error("Use até 5.000 caracteres na mensagem.");
+  if (!acao && area !== chamado.responsavel)
+    throw new Error(
+      "Somente a área responsável atual pode registrar mensagens nesta solicitação.",
+    );
   if (acao && !acoesPermitidas(chamado, area).includes(acao))
     throw new Error(
       "Esta ação não está disponível para a área e situação atuais.",
@@ -308,7 +369,11 @@ export function carregar(): { chamados: Chamado[]; erro?: string } {
     const texto = localStorage.getItem(STORAGE);
     if (texto === null) {
       const iniciais = exemplos();
-      return { chamados: [...iniciais, ...exemplosAbertos(iniciais)] };
+      return {
+        chamados: [...iniciais, ...exemplosAbertos(iniciais)].sort((a, b) =>
+          b.criadoEm.localeCompare(a.criadoEm),
+        ),
+      };
     }
     const lidos: unknown = JSON.parse(texto);
     const dados: unknown = Array.isArray(lidos)
@@ -348,6 +413,20 @@ export function carregar(): { chamados: Chamado[]; erro?: string } {
       throw new Error();
     const normalizados: Chamado[] = dados.map((c) => ({
       ...c,
+      situacao:
+        c.situacao === "Em Analise" &&
+        c.responsavel === "Conformidade" &&
+        [...c.historico]
+          .reverse()
+          .find((item: Interacao) =>
+            [
+              "Iniciar análise",
+              "Enviar complemento",
+              "Enviar para validação",
+            ].includes(item.acao),
+          )?.acao === "Enviar para validação"
+          ? "Corrigido"
+          : c.situacao,
       prioridade: normalizarPrioridade(c.prioridade),
     }));
     const migracao = STORAGE + ".cenarios-v2";
@@ -371,11 +450,11 @@ export function carregar(): { chamados: Chamado[]; erro?: string } {
     }
     if (
       exemploAnterior &&
-      localStorage.getItem(STORAGE + ".abertos-v1") !== "1"
+      localStorage.getItem(STORAGE + ".abertos-v2") !== "1"
     ) {
       const atualizados = [...normalizados, ...exemplosAbertos(normalizados)];
       salvar(atualizados);
-      localStorage.setItem(STORAGE + ".abertos-v1", "1");
+      localStorage.setItem(STORAGE + ".abertos-v2", "1");
       return { chamados: atualizados };
     }
     return { chamados: normalizados };
@@ -444,6 +523,12 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
     },
 
     {
+      situacao: "Corrigido",
+      assunto: "Validação de correção da folha",
+      descricao: "Conferir o ajuste realizado pela Folha de Pagamento.",
+      caminho: ["analisar", "encaminhar", "atender", "validar"],
+    },
+    {
       situacao: "Concluido",
       assunto: "Regularização de rubrica de pagamento",
       descricao:
@@ -468,6 +553,7 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
       "Atendimento iniciado pela Folha de Pagamento. Os lançamentos estão em verificação.",
     validar:
       "Ajuste realizado. Encaminho o resultado à Conformidade para validação.",
+    devolver: "Devolvo à Folha para revisar o ajuste informado.",
     concluir: "Conferência realizada e ajuste validado. Solicitação concluída.",
     cancelar:
       "Solicitação cancelada pela Setorial por duplicidade. A solicitação original permanece em atendimento.",
@@ -487,6 +573,7 @@ function exemplos(atuais: Chamado[] = []): Chamado[] {
       "Setorial",
       abertura.toISOString(),
     );
+    chamado.prioridade = cenario.prioridade ?? "Média";
     cenario.caminho.forEach((acao, etapa) => {
       const area = ACOES[acao].area;
       chamado = movimentar(
@@ -510,6 +597,7 @@ function exemplosAbertos(atuais: Chamado[]): Chamado[] {
     "Conferência de adicional noturno",
     "Revisão de desconto previdenciário",
     "Ajuste de auxílio alimentação",
+    "Conferência de pagamento complementar",
   ];
   assuntos.forEach((assunto, indice) => {
     if (atuais.some((c) => c.assunto === assunto)) return;
@@ -518,20 +606,111 @@ function exemplosAbertos(atuais: Chamado[]): Chamado[] {
         {
           ...vazio(),
           assunto,
-          solicitante: ["Ana Ribeiro", "Carlos Silva", "Mariana Souza"][indice],
+          solicitante: [
+            "Ana Ribeiro",
+            "Carlos Silva",
+            "Mariana Souza",
+            USUARIO_SICONFORM_LOGADO.nome,
+          ][indice],
           orgao: "SEPLAG",
           numeroFolha: "1",
           nomeFolha: "Folha normal",
           competencia: "12/2026",
           escopo: "Toda a folha",
           descricao: `Solicito verificar os lançamentos da folha: ${assunto}.`,
-          prioridade: PRIORIDADES[indice],
+          prioridade: PRIORIDADES[indice % PRIORIDADES.length],
         },
         [...atuais, ...novos],
         "Setorial",
-        new Date(Date.UTC(2026, 11, 4, 12, indice * 10)).toISOString(),
+        new Date(
+          Date.UTC(2026, 11, indice === 3 ? 7 : 4, 12, indice * 10),
+        ).toISOString(),
       ),
     );
   });
-  return novos;
+  return novos.map((item, indice) => ({
+    ...item,
+    prioridade: PRIORIDADES[indice % PRIORIDADES.length],
+  }));
+}
+
+export function podeAlterarSolicitacao(chamado: Chamado): boolean {
+  return (
+    chamado.situacao === "Aberto" &&
+    !chamado.historico.some(
+      (item) =>
+        item.area === "Conformidade" &&
+        [
+          "Iniciar análise",
+          "Encaminhar à Folha",
+          "Concluir solicitação",
+        ].includes(item.acao),
+    )
+  );
+}
+export function editarSolicitacao(
+  chamado: Chamado,
+  dados: DadosChamado,
+  area: Area,
+  anexos: Anexo[],
+): Chamado {
+  if (area !== "Setorial" || !podeAlterarSolicitacao(chamado))
+    throw new Error("A solicitação já foi analisada e não pode ser editada.");
+  const normalizado = criar(dados, [], area, chamado.criadoEm, anexos);
+  const agora = new Date().toISOString();
+  return {
+    ...normalizado,
+    prioridade: chamado.prioridade,
+    id: chamado.id,
+    protocolo: chamado.protocolo,
+    criadoEm: chamado.criadoEm,
+    atualizadoEm: agora,
+    historico: [
+      ...chamado.historico.map((item, i) =>
+        i === 0 ? { ...item, anexos } : item,
+      ),
+      {
+        id: crypto.randomUUID(),
+        data: agora,
+        area,
+        autor: USUARIO_SICONFORM_LOGADO.nome,
+        acao: "Solicitação editada",
+        mensagem:
+          "Dados da solicitação atualizados antes do início da análise.",
+        anexos: [],
+      },
+    ],
+  };
+}
+
+export function definirPrioridade(
+  chamado: Chamado,
+  prioridade: Prioridade,
+  area: Area,
+): Chamado {
+  if (area !== "Conformidade" || encerrado(chamado))
+    throw new Error(
+      "Somente a Conformidade pode definir a prioridade de solicitações em andamento.",
+    );
+  if (!prioridade || !PRIORIDADES.includes(prioridade))
+    throw new Error("Selecione uma prioridade válida.");
+  if (prioridade === chamado.prioridade) return chamado;
+  const agora = new Date().toISOString();
+  return {
+    ...chamado,
+    prioridade,
+    atualizadoEm: agora,
+    historico: [
+      ...chamado.historico,
+      {
+        id: crypto.randomUUID(),
+        data: agora,
+        area,
+        autor: USUARIO_SICONFORM_LOGADO.nome,
+        acao: "Prioridade definida",
+        mensagem: `Prioridade alterada de ${chamado.prioridade || "A definir"} para ${prioridade}.`,
+        anexos: [],
+      },
+    ],
+  };
 }

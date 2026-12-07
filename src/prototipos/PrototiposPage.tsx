@@ -1198,6 +1198,7 @@ interface PrototypeSystemPageProps {
   avatarSrc?: string;
   profileExtraActions?: ReactNode;
   topbarContextControl?: ReactNode;
+  topbarNotificationControl?: ReactNode;
 }
 
 export function PrototypeSystemPage({
@@ -1210,9 +1211,10 @@ export function PrototypeSystemPage({
   avatarSrc,
   profileExtraActions,
   topbarContextControl,
+  topbarNotificationControl,
 }: Readonly<PrototypeSystemPageProps>) {
   const [perfilHeaderDestino, setPerfilHeaderDestino] = useState<HTMLDivElement | null>(null);
-  const usarLayoutSigep = ["GESTÃO DE PESSOAS", "SIGEP", "FOLHA", "SICONFORM"].includes(nomeSistema);
+  const usarLayoutSigep = ["GESTÃO DE PESSOAS", "SIGEP", "FOLHA", "SICONFORM", "SICONFORME"].includes(nomeSistema);
   return (
     <PerfilVariacaoHeaderContext.Provider value={perfilHeaderDestino}>
     <SigepAppearanceScope enabled={usarLayoutSigep}>
@@ -1233,7 +1235,7 @@ export function PrototypeSystemPage({
         profileExtraActions={profileExtraActions}
         topbarContextControl={topbarContextControl}
         topbarExtraContent={usarLayoutSigep ? <div className="sigep-profile-slot" ref={setPerfilHeaderDestino} /> : undefined}
-        topbarAppearanceControl={usarLayoutSigep ? <SigepAppearanceMenu /> : undefined}
+        topbarAppearanceControl={<>{topbarNotificationControl}{usarLayoutSigep ? <SigepAppearanceMenu /> : undefined}</>}
         numrVinculoAtual={2}
         vinculos={vinculos}
         onLogout={() => {}}

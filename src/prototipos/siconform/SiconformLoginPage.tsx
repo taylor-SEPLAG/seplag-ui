@@ -11,7 +11,7 @@ export function SiconformLoginPage() {
   const [mostrarRecuperacao, setMostrarRecuperacao] = useState(false);
   function entrar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    navigate("/prototipos/siconform");
+    navigate("/prototipos/siconform/inicio");
   }
   return (
     <main className="sc-login">
