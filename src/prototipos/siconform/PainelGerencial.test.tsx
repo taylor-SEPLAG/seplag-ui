@@ -296,10 +296,12 @@ it("apresenta o dashboard sem registros e sem percentuais inválidos", () => {
   expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
 });
 
-it("mantém filtros gerenciais visíveis e utiliza somente Situação para as etapas", () => {
+it("inicia filtros avançados recolhidos e utiliza Situação para as etapas", () => {
   abrir();
   fireEvent.click(screen.getByRole("link", { name: "Ver solicitações" }));
-  const filtros = screen.getByRole("region", { name: "Filtros gerenciais" });
+  expect(screen.getByRole("button", { name: "Mais filtros" }).getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(screen.getByRole("button", { name: "Mais filtros" }));
+  const filtros = screen.getByRole("region", { name: "Filtros avançados" });
   expect(filtros.tagName).toBe("SECTION");
   for (const campo of [
     "Prioridade",
@@ -319,6 +321,7 @@ it("mantém filtros gerenciais visíveis e utiliza somente Situação para as et
 it("recolhe e expande filtros gerenciais preservando os valores e os resultados", () => {
   abrir();
   fireEvent.click(screen.getByRole("link", { name: "Ver solicitações" }));
+  fireEvent.click(screen.getByRole("button", { name: "Mais filtros" }));
   fireEvent.change(screen.getByLabelText("Prioridade"), {
     target: { value: "Alta" },
   });
@@ -328,14 +331,14 @@ it("recolhe e expande filtros gerenciais preservando os valores e os resultados"
   fireEvent.click(screen.getByRole("button", { name: "Recolher filtros" }));
   expect(
     screen
-      .getByRole("button", { name: "Expandir filtros" })
+      .getByRole("button", { name: "Mais filtros" })
       .getAttribute("aria-expanded"),
   ).toBe("false");
   expect(screen.queryByRole("combobox", { name: "Prioridade" })).toBeNull();
   expect(screen.queryAllByRole("button", { name: /^Abrir SC-/ })).toHaveLength(
     quantidade,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Expandir filtros" }));
+  fireEvent.click(screen.getByRole("button", { name: "Mais filtros" }));
   expect(
     (screen.getByRole("combobox", { name: "Prioridade" }) as HTMLSelectElement)
       .value,
@@ -357,7 +360,7 @@ it("abre prioridade alta já filtrada e permite limpar o filtro gerencial", () =
   expect(screen.queryAllByRole("button", { name: /^Abrir SC-/ })).toHaveLength(
     esperados.length,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Limpar filtro" }));
+  fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
   expect((screen.getByLabelText("Prioridade") as HTMLSelectElement).value).toBe(
     "",
   );

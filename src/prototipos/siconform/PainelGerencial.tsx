@@ -493,6 +493,19 @@ export function PainelGerencial({
             solicitações.
           </p>
         </div>
+        <div className="sc-pa-acoes-painel">
+          <Link to={destino()} className="sc-link-botao">
+            <i className="pi pi-list" aria-hidden="true" /> Ver solicitações
+          </Link>
+          {area !== "Folha de Pagamento" && (
+            <BotaoSeplag
+              label="Nova solicitação"
+              icon="pi pi-plus"
+              onClick={novo}
+              disabled={!podeGravar}
+            />
+          )}
+        </div>
       </header>
       <div className="sc-pa-faixa-filtros">
         <div className="sc-pa-filtro-global">
@@ -592,19 +605,7 @@ export function PainelGerencial({
             </p>
           )}
         </div>
-        <div className="sc-pa-acoes-painel">
-          <Link to={destino()} className="sc-link-botao">
-            <i className="pi pi-list" aria-hidden="true" /> Ver solicitações
-          </Link>
-          {area !== "Folha de Pagamento" && (
-            <BotaoSeplag
-              label="Nova solicitação"
-              icon="pi pi-plus"
-              onClick={novo}
-              disabled={!podeGravar}
-            />
-          )}
-        </div>
+
       </div>
       <div className="sc-pa-kpis">
         {cards.map((card) => (

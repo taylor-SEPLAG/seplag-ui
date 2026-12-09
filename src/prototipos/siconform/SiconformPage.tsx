@@ -410,7 +410,7 @@ export function SiconformPage({
   );
   const [minhaArea, setMinhaArea] = useState(false);
   const [filtrosGerenciaisAbertos, setFiltrosGerenciaisAbertos] =
-    useState(true);
+    useState(false);
   const [filtrosGerenciais, setFiltrosGerenciais] = useState(() =>
     filtrosDoPainel(parametros),
   );
@@ -691,6 +691,7 @@ export function SiconformPage({
         (!termo ||
           [
             item.protocolo,
+            item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`),
             item.assunto,
             item.orgao,
             item.solicitante,
@@ -910,7 +911,7 @@ export function SiconformPage({
                 ))}
               </div>
               <div className="sc-filtros">
-                <Campo titulo="Buscar solicitação">
+                <Campo titulo="Número da Solicitação">
                   <input
                     placeholder="Protocolo, assunto, folha, CPF ou grupo de eleitos"
                     value={busca}
@@ -948,8 +949,30 @@ export function SiconformPage({
                     ))}
                   </select>
                 </Campo>
+                  <button
+                    type="button"
+                    className="sc-filtros-gerenciais-alternar"
+                    aria-expanded={filtrosGerenciaisAbertos}
+                    aria-controls="sc-filtros-gerenciais-campos"
+                    onClick={() =>
+                      setFiltrosGerenciaisAbertos((abertos) => !abertos)
+                    }
+                  >
+                    <i
+                      className={
+                        filtrosGerenciaisAbertos
+                          ? "pi pi-chevron-up"
+                          : "pi pi-chevron-down"
+                      }
+                      aria-hidden="true"
+                    />
+                    {filtrosGerenciaisAbertos
+                      ? "Recolher filtros"
+                      : "Mais filtros"}
+                  </button>
                 <BotaoSeplag
-                  label="Limpar filtro"
+                  className="sc-limpar-filtros"
+                  label="Limpar filtros"
                   icon="pi pi-refresh"
                   onClick={() => {
                     setBusca("");
@@ -970,32 +993,12 @@ export function SiconformPage({
                 <div className="sc-filtros-gerenciais-titulo">
                   <h3 id="sc-filtros-gerenciais-titulo">
                     <i className="pi pi-filter" aria-hidden="true" />
-                    Filtros gerenciais
+                    Filtros avançados
                   </h3>
                   {Object.values(filtrosGerenciais).some(Boolean) && (
                     <span>Filtros ativos</span>
                   )}
-                  <button
-                    type="button"
-                    className="sc-filtros-gerenciais-alternar"
-                    aria-expanded={filtrosGerenciaisAbertos}
-                    aria-controls="sc-filtros-gerenciais-campos"
-                    onClick={() =>
-                      setFiltrosGerenciaisAbertos((abertos) => !abertos)
-                    }
-                  >
-                    <i
-                      className={
-                        filtrosGerenciaisAbertos
-                          ? "pi pi-chevron-up"
-                          : "pi pi-chevron-down"
-                      }
-                      aria-hidden="true"
-                    />
-                    {filtrosGerenciaisAbertos
-                      ? "Recolher filtros"
-                      : "Expandir filtros"}
-                  </button>
+
                 </div>
                 <div
                   id="sc-filtros-gerenciais-campos"
@@ -1069,6 +1072,7 @@ export function SiconformPage({
                       <option>Conformidade</option>
                     </select>
                   </Campo>
+                  <div className="sc-filtros-rapidos"><h4>Filtros rápidos</h4>
                   <label className="sc-check">
                     <input
                       type="checkbox"
@@ -1091,6 +1095,18 @@ export function SiconformPage({
                       ? "Minhas solicitações ou do meu órgão"
                       : "Minhas solicitações"}
                   </label>
+                <label className="sc-check">
+                  <input
+                    type="checkbox"
+                    checked={minhaArea}
+                    onChange={(e) => {
+                      setMinhaArea(e.target.checked);
+                      setPagina(0);
+                    }}
+                  />
+                  Pendentes na minha área
+                </label>
+                  </div>
                   {filtrosGerenciais.minhas &&
                     filtrosGerenciais.incluirArea && (
                       <p className="sc-filtros-relacionadas">
@@ -1119,22 +1135,27 @@ export function SiconformPage({
                   . Use “Limpar filtro” para consultar todos os registros.
                 </p>
               )}
+              <div className="sc-filtros-aplicados" aria-label="Filtros aplicados">
+                {[
+                  { label: 'Busca', value: busca, clear: () => setBusca('') },
+                  { label: 'Situação', value: situacao, clear: () => setSituacao('') },
+                  { label: 'Área respons?vel', value: responsavel, clear: () => setResponsavel('') },
+                  { label: 'Pendentes na minha Área', value: minhaArea ? 'Sim' : '', clear: () => setMinhaArea(false) },
+                  { label: 'Em andamento', value: soAndamento ? 'Sim' : '', clear: () => setSoAndamento(false) },
+                  ...Object.entries(filtrosGerenciais).filter(([, value]) => Boolean(value)).map(([key, value]) => ({
+                    label: ({prioridade:'Prioridade',competencia:'Competência',abrangencia:'Abrangência',orgao:'Órgão',origem:'Origem',parados:'Sem movimentação +5 dias',minhas:'Minhas solicitações',inicio:'Desde',fim:'Até',encerradas:'Encerradas',solicitante:'Solicitante',acimaMedia:'Acima da média',incluirArea:'Incluir Área'} as Record<string,string>)[key] ?? key,
+                    value: typeof value === 'boolean' ? 'Sim' : String(value),
+                    clear: () => alterarFiltroGerencial(key as keyof FiltrosGerenciais, typeof value === 'boolean' ? false : ''),
+                  })),
+                ].filter((item) => item.value).map((item) => <button type="button" key={item.label} aria-label={`Remover filtro ${item.label}`} onClick={() => { item.clear(); setPagina(0); }}>{item.label}: {item.value} <span aria-hidden="true">×</span></button>)}
+                <button type="button" className="sc-limpar-todos" onClick={() => { setBusca(''); setSituacao(''); setResponsavel(''); setMinhaArea(false); setSoAndamento(false); setFiltrosGerenciais({...filtrosGerenciaisVazios}); setParametros({}, {replace:true}); setPagina(0); }}>Limpar todos</button>
+              </div>
               <div className="sc-lista-topo">
                 {soAndamento && (
                   <span className="sc-tag sc-tag--azul">Em andamento</span>
                 )}
-                <label className="sc-check">
-                  <input
-                    type="checkbox"
-                    checked={minhaArea}
-                    onChange={(e) => {
-                      setMinhaArea(e.target.checked);
-                      setPagina(0);
-                    }}
-                  />
-                  Pendentes na minha área
-                </label>
-                <span>{filtrados.length} solicitações</span>
+
+                
               </div>
               <div className="sc-tabela-wrap">
                 <table className="sc-tabela sc-tabela-solicitacoes">
@@ -1161,7 +1182,7 @@ export function SiconformPage({
                               className="sc-link"
                               onClick={() => abrir(item)}
                             >
-                              {item.protocolo}
+                              {item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}
                             </button>
                           </td>
                           <td>{item.competencia}</td>
@@ -1188,7 +1209,7 @@ export function SiconformPage({
                               <BotaoSeplag
                                 icon="pi pi-eye"
                                 tooltip="Visualizar solicitação"
-                                aria-label={`Abrir ${item.protocolo}`}
+                                aria-label={`Abrir ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                                 onClick={() => abrir(item, true)}
                               />
                               {((area === "Conformidade" &&
@@ -1216,7 +1237,7 @@ export function SiconformPage({
                                       ? "Parecer do Ajuste"
                                       : "Analisar Solicitação"
                                   }
-                                  aria-label={`${area === "Setorial" && item.situacao === "Aguardando Setorial" ? "Parecer do Ajuste" : "Analisar Solicitação"} ${item.protocolo}`}
+                                  aria-label={`${area === "Setorial" && item.situacao === "Aguardando Setorial" ? "Parecer do Ajuste" : "Analisar Solicitação"} ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                                   onClick={() => abrir(item, false)}
                                 />
                               )}
@@ -1232,7 +1253,7 @@ export function SiconformPage({
                                           : "Edição indisponível após o início da análise"
                                       }
                                       tooltipOptions={{ showOnDisabled: true }}
-                                      aria-label={`Editar ${item.protocolo}`}
+                                      aria-label={`Editar ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                                       style={{
                                         backgroundColor: "#f5ad00",
                                         color: "#fff",
@@ -1267,7 +1288,7 @@ export function SiconformPage({
                                           : "Exclusão indisponível após o início da análise"
                                       }
                                       tooltipOptions={{ showOnDisabled: true }}
-                                      aria-label={`Excluir ${item.protocolo}`}
+                                      aria-label={`Excluir ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                                       style={{
                                         backgroundColor: "#ef4444",
                                         color: "#fff",
@@ -1290,7 +1311,7 @@ export function SiconformPage({
                                       color: "#fff",
                                     }}
                                     tooltip="Continuar Atendimento"
-                                    aria-label={`Continuar Atendimento ${item.protocolo}`}
+                                    aria-label={`Continuar Atendimento ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                                     onClick={() => abrir(item, false)}
                                   />
                                 )}
@@ -1302,7 +1323,7 @@ export function SiconformPage({
                                   color: "#fff",
                                 }}
                                 tooltip="Histórico"
-                                aria-label={`Histórico ${item.protocolo}`}
+                                aria-label={`Histórico ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                                 onClick={() => setHistoricoId(item.id)}
                               />
                             </div>

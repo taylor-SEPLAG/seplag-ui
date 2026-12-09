@@ -1116,3 +1116,11 @@
 .sc-pa-atencao .sc-pa-alertas a > i:first-child.pi-clock { color: #16803c; }
 .sc-pa-atencao .sc-pa-alertas a > i:first-child.pi-reply { color: #1769d2; }
 .sc-pa-atencao .sc-pa-alertas a > i:first-child.pi-hourglass { color: #000; }
+
+/* Ações principais junto ao título do painel. */
+.sc-pa-cabecalho { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.sc-pa-cabecalho > .sc-pa-acoes-painel { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; flex-shrink: 0; }
+@media (max-width: 800px) {
+  .sc-pa-cabecalho { flex-wrap: wrap; }
+  .sc-pa-cabecalho > .sc-pa-acoes-painel { flex-shrink: 1; }
+}
