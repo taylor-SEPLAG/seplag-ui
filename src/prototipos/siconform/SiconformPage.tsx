@@ -849,41 +849,6 @@ export function SiconformPage({
         )}
         {tela === "lista" && !painel && !inicio && !notificacoes && (
           <>
-            <div className="sc-resumos">
-              {[
-                {
-                  rotulo: "Total de solicitações",
-                  valor: chamados.length,
-                  icone: "pi pi-comments",
-                },
-                {
-                  rotulo: "Em andamento",
-                  valor: chamados.filter((c) => !encerrado(c)).length,
-                  icone: "pi pi-clock",
-                },
-                {
-                  rotulo: "Na minha área",
-                  valor: chamados.filter(
-                    (c) => !encerrado(c) && c.responsavel === area,
-                  ).length,
-                  icone: "pi pi-inbox",
-                },
-                {
-                  rotulo: "Concluídas",
-                  valor: chamados.filter((c) => c.situacao === "Concluido")
-                    .length,
-                  icone: "pi pi-check-circle",
-                },
-              ].map((item) => (
-                <div className="sc-resumo" key={item.rotulo}>
-                  <i className={item.icone} aria-hidden="true" />
-                  <div>
-                    <span>{item.rotulo}</span>
-                    <strong>{item.valor}</strong>
-                  </div>
-                </div>
-              ))}
-            </div>
             <section className="sc-painel">
               <div className="sc-toolbar">
                 <div>
@@ -908,6 +873,41 @@ export function SiconformPage({
                     }}
                   />
                 )}
+              </div>
+              <div className="sc-resumos">
+                {[
+                  {
+                    rotulo: "Total de solicitações",
+                    valor: chamados.length,
+                    icone: "pi pi-comments",
+                  },
+                  {
+                    rotulo: "Em andamento",
+                    valor: chamados.filter((c) => !encerrado(c)).length,
+                    icone: "pi pi-clock",
+                  },
+                  {
+                    rotulo: "Na minha área",
+                    valor: chamados.filter(
+                      (c) => !encerrado(c) && c.responsavel === area,
+                    ).length,
+                    icone: "pi pi-inbox",
+                  },
+                  {
+                    rotulo: "Concluídas",
+                    valor: chamados.filter((c) => c.situacao === "Concluido")
+                      .length,
+                    icone: "pi pi-check-circle",
+                  },
+                ].map((item) => (
+                  <div className="sc-resumo" key={item.rotulo}>
+                    <i className={item.icone} aria-hidden="true" />
+                    <div>
+                      <span>{item.rotulo}</span>
+                      <strong>{item.valor}</strong>
+                    </div>
+                  </div>
+                ))}
               </div>
               <div className="sc-filtros">
                 <Campo titulo="Buscar solicitação">

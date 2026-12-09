@@ -1,4 +1,10 @@
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router-dom";
 import { BotaoSeplag } from "@componentes/Botao";
 import {
@@ -274,12 +280,53 @@ export function PainelGerencial({
       (b.slice(3) + b.slice(0, 2)).localeCompare(a.slice(3) + a.slice(0, 2)),
     );
   const hoje = diaCuiaba(agora);
-  const [periodo, setPeriodo] = useState<PeriodoGerencial>({
-    tipo: "30",
-    competencia: competencias[0] ?? `${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`,
-    inicio: hoje,
-    fim: hoje,
+  const [periodo, setPeriodo] = useState<PeriodoGerencial>(() => {
+    const padrao: PeriodoGerencial = {
+      tipo: "30",
+      competencia: competencias[0] ?? `${hoje.slice(5, 7)}/${hoje.slice(0, 4)}`,
+      inicio: hoje,
+      fim: hoje,
+    };
+    try {
+      const salvo = JSON.parse(
+        sessionStorage.getItem("sigep.siconform.periodo-gerencial") ?? "null",
+      );
+      if (
+        salvo &&
+        ["7", "30", "90", "competencia", "personalizado"].includes(
+          salvo.tipo,
+        ) &&
+        typeof salvo.competencia === "string" &&
+        typeof salvo.inicio === "string" &&
+        typeof salvo.fim === "string" &&
+        janelaDoPeriodo(salvo, agora).valida
+      )
+        return salvo;
+    } catch {
+      /* O período padrão continua disponível sem armazenamento. */
+    }
+    return padrao;
   });
+  const [rascunho, setRascunho] = useState(periodo);
+  const [atualizando, iniciarAtualizacao] = useTransition();
+  const aplicarPeriodo = (proximo: PeriodoGerencial) =>
+    iniciarAtualizacao(() => setPeriodo(proximo));
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        "sigep.siconform.periodo-gerencial",
+        JSON.stringify(periodo),
+      );
+    } catch {
+      /* A consulta continua disponível sem armazenamento. */
+    }
+  }, [periodo]);
+  const janelaRascunho = janelaDoPeriodo(rascunho, agora);
+  const exigeAplicar = ["competencia", "personalizado"].includes(rascunho.tipo);
+  const rascunhoValido =
+    janelaRascunho.valida &&
+    (rascunho.tipo !== "personalizado" || rascunho.fim <= hoje);
+  const pendente = JSON.stringify(rascunho) !== JSON.stringify(periodo);
   const janela = janelaDoPeriodo(periodo, agora);
   const dados = useMemo(
     () => dadosAnaliticos(chamados, janela, agora),
@@ -297,7 +344,7 @@ export function PainelGerencial({
     })}`;
   const resumoPeriodo =
     periodo.tipo === "competencia"
-      ? `Competência ${periodo.competencia}`
+      ? `Período analisado: Competência ${periodo.competencia}`
       : janela.valida
         ? `${dataCurta(janela.inicio)} a ${dataCurta(janela.fim)}`
         : "Informe um período válido.";
@@ -318,7 +365,7 @@ export function PainelGerencial({
       valor: dados.andamento.length,
       texto: `${percentual(dados.andamento.length, dados.registros.length)} do total`,
       icone: "pi pi-clock",
-      cor: "azul",
+      cor: "roxo",
       to: destino({ andamento: "1" }),
     },
     {
@@ -326,7 +373,7 @@ export function PainelGerencial({
       valor: pendentes,
       texto: `${percentual(pendentes, dados.registros.length)} do total · ${area}`,
       icone: "pi pi-inbox",
-      cor: "azul",
+      cor: "turquesa",
       to: destino({ responsavel: area, andamento: "1" }),
     },
     {
@@ -380,6 +427,8 @@ export function PainelGerencial({
       semBase: dados.tempoMedio === undefined,
     },
   ];
+  const alertasAtivos = alertas.filter((alerta) => alerta.valor > 0 && !alerta.semBase);
+
   const abas = [
     { id: "area", nome: "Por área" },
     { id: "competencia", nome: "Por competência" },
@@ -400,18 +449,21 @@ export function PainelGerencial({
   const metricas = [
     {
       titulo: "Tempo médio de atendimento",
+      icone: "pi pi-clock",
       valor: formatarDuracao(dados.tempoMedio),
       detalhe: `${dados.duracoesValidas} encerramentos com duração válida`,
       dica: "Da abertura ao encerramento, considerando concluídas e canceladas encerradas no período.",
     },
     {
       titulo: "Tempo médio até 1ª resposta",
+      icone: "pi pi-reply",
       valor: formatarDuracao(dados.primeiraResposta),
       detalhe: `${dados.respostasValidas} solicitações com resposta`,
       dica: "Primeira atuação de outra pessoa ou área nas solicitações abertas no período. Desconsidera abertura, encaminhamento automático, edição e definição de prioridade.",
     },
     {
       titulo: "Taxa de conclusão",
+      icone: "pi pi-percentage",
       valor:
         dados.taxaConclusao === undefined
           ? "—"
@@ -421,6 +473,7 @@ export function PainelGerencial({
     },
     {
       titulo: "Solicitações encerradas no período",
+      icone: "pi pi-check-circle",
       valor: dados.encerradas.length,
       detalhe: "Concluídas e canceladas",
       dica: "Inclui solicitações abertas antes do período e encerradas dentro dele.",
@@ -431,7 +484,7 @@ export function PainelGerencial({
     1,
   );
   return (
-    <div className="sc-painel-analitico">
+    <div className="sc-painel-analitico" aria-busy={atualizando}>
       <header className="sc-pa-cabecalho">
         <div>
           <h1>Painel Gerencial</h1>
@@ -440,73 +493,106 @@ export function PainelGerencial({
             solicitações.
           </p>
         </div>
-        <div className="sc-pa-periodo">
-          <label>
-            Período
-            <select
-              value={periodo.tipo}
-              onChange={(e) =>
-                setPeriodo({ ...periodo, tipo: e.target.value as TipoPeriodo })
-              }
-            >
-              <option value="7">Últimos 7 dias</option>
-              <option value="30">Últimos 30 dias</option>
-              <option value="90">Últimos 90 dias</option>
-              <option value="competencia">Competência</option>
-              <option value="personalizado">Período personalizado</option>
-            </select>
-          </label>
-          {periodo.tipo === "competencia" && (
+      </header>
+      <div className="sc-pa-faixa-filtros">
+        <div className="sc-pa-filtro-global">
+          <div className="sc-pa-periodo">
             <label>
-              Competência do painel
+              Período analisado
               <select
-                value={periodo.competencia}
-                onChange={(e) =>
-                  setPeriodo({ ...periodo, competencia: e.target.value })
-                }
+                value={rascunho.tipo}
+                onChange={(e) => {
+                  const proximo = {
+                    ...rascunho,
+                    tipo: e.target.value as TipoPeriodo,
+                  };
+                  setRascunho(proximo);
+                  if (["7", "30", "90"].includes(proximo.tipo))
+                    aplicarPeriodo(proximo);
+                }}
               >
-                {[...new Set([periodo.competencia, ...competencias])].map(
-                  (item) => (
-                    <option key={item}>{item}</option>
-                  ),
-                )}
+                <option value="7">Últimos 7 dias</option>
+                <option value="30">Últimos 30 dias</option>
+                <option value="90">Últimos 90 dias</option>
+                <option value="competencia">Competência</option>
+                <option value="personalizado">Período personalizado</option>
               </select>
             </label>
+            {rascunho.tipo === "competencia" && (
+              <label>
+                Competência
+                <select
+                  value={rascunho.competencia}
+                  onChange={(e) =>
+                    setRascunho({ ...rascunho, competencia: e.target.value })
+                  }
+                >
+                  {[...new Set([rascunho.competencia, ...competencias])].map(
+                    (item) => (
+                      <option key={item}>{item}</option>
+                    ),
+                  )}
+                </select>
+              </label>
+            )}
+            {rascunho.tipo === "personalizado" && (
+              <>
+                <label>
+                  Data inicial
+                  <input
+                    type="date"
+                    value={rascunho.inicio}
+                    max={rascunho.fim || hoje}
+                    onChange={(e) =>
+                      setRascunho({ ...rascunho, inicio: e.target.value })
+                    }
+                  />
+                </label>
+                <label>
+                  Data final
+                  <input
+                    type="date"
+                    value={rascunho.fim}
+                    min={rascunho.inicio}
+                    max={hoje}
+                    onChange={(e) =>
+                      setRascunho({ ...rascunho, fim: e.target.value })
+                    }
+                  />
+                </label>
+              </>
+            )}
+            {exigeAplicar && (
+              <BotaoSeplag
+                label="Aplicar"
+                icon="pi pi-check"
+                disabled={!rascunhoValido || atualizando}
+                onClick={() => aplicarPeriodo(rascunho)}
+              />
+            )}
+            <span className="sc-pa-periodo-aplicado" aria-live="polite">
+              <i
+                className={
+                  atualizando ? "pi pi-spin pi-spinner" : "pi pi-calendar"
+                }
+                aria-hidden="true"
+              />
+              {atualizando ? "Atualizando indicadores…" : resumoPeriodo}
+            </span>
+          </div>
+          {exigeAplicar && pendente && (
+            <p className="sc-pa-periodo-ajuda">
+              Clique em Aplicar para atualizar todos os indicadores.
+            </p>
           )}
-          {periodo.tipo === "personalizado" && (
-            <>
-              <label>
-                Período inicial
-                <input
-                  type="date"
-                  value={periodo.inicio}
-                  max={periodo.fim || hoje}
-                  onChange={(e) =>
-                    setPeriodo({ ...periodo, inicio: e.target.value })
-                  }
-                />
-              </label>
-              <label>
-                Período final
-                <input
-                  type="date"
-                  value={periodo.fim}
-                  min={periodo.inicio}
-                  max={hoje}
-                  onChange={(e) =>
-                    setPeriodo({ ...periodo, fim: e.target.value })
-                  }
-                />
-              </label>
-            </>
+          {rascunho.tipo === "personalizado" && !rascunhoValido && (
+            <p role="alert" className="sc-pa-periodo-erro">
+              Informe as duas datas válidas, com início até o fim e sem datas
+              futuras.
+            </p>
           )}
         </div>
-      </header>
-      <div className="sc-pa-contexto">
-        <span>
-          <i className="pi pi-calendar" aria-hidden="true" /> {resumoPeriodo}
-        </span>
-        <div>
+        <div className="sc-pa-acoes-painel">
           <Link to={destino()} className="sc-link-botao">
             <i className="pi pi-list" aria-hidden="true" /> Ver solicitações
           </Link>
@@ -520,12 +606,6 @@ export function PainelGerencial({
           )}
         </div>
       </div>
-      {!janela.valida && (
-        <p role="alert" className="sc-pa-validacao">
-          Informe datas válidas; o período inicial não pode ser posterior ao
-          final.
-        </p>
-      )}
       <div className="sc-pa-kpis">
         {cards.map((card) => (
           <Link
@@ -550,12 +630,14 @@ export function PainelGerencial({
       <div className="sc-pa-linha-dupla">
         <Bloco
           titulo="Atenção necessária"
-          descricao="Exceções entre as solicitações em andamento do recorte selecionado."
+          descricao={alertasAtivos.length ? `${alertasAtivos.length} ${alertasAtivos.length === 1 ? "situação exige acompanhamento." : "situações exigem acompanhamento."}` : undefined}
           icone="pi pi-exclamation-triangle"
-          classe="sc-pa-atencao"
+          classe={`sc-pa-atencao ${alertasAtivos.length ? "sc-pa-atencao--ativa" : "sc-pa-atencao--vazia"}`}
         >
+          {alertasAtivos.length ? <details className="sc-pa-atencao-details">
+            <summary><strong>{alertasAtivos.length} {alertasAtivos.length === 1 ? "situação exige acompanhamento" : "situações exigem acompanhamento"}</strong><span className="sc-pa-atencao-acao"><span className="sc-pa-ver">Ver detalhes</span><span className="sc-pa-ocultar">Recolher detalhes</span> <i className="pi pi-chevron-down" aria-hidden="true" /></span></summary>
           <ul className="sc-pa-alertas">
-            {alertas.map((alerta) => (
+            {alertasAtivos.map((alerta) => (
               <li key={alerta.texto}>
                 {alerta.semBase ? (
                   <span className="sc-pa-alerta-indisponivel">
@@ -576,7 +658,7 @@ export function PainelGerencial({
                 )}
               </li>
             ))}
-          </ul>
+          </ul></details> : <div><p>Nenhuma situação exige acompanhamento no período analisado.</p></div>}
         </Bloco>
         <Bloco
           titulo="Indicadores de desempenho"
@@ -586,6 +668,9 @@ export function PainelGerencial({
           <div className="sc-pa-metricas">
             {metricas.map((metrica, indice) => (
               <div key={metrica.titulo} title={metrica.dica}>
+                <div className="sc-pa-metrica-icone" aria-hidden="true">
+                  <i className={metrica.icone} />
+                </div>
                 <span>{metrica.titulo}</span>
                 {indice === 3 ? (
                   <Link to={destino({ encerradas: "1" })}>

@@ -83,15 +83,16 @@ it("aplica período personalizado a todos os blocos e preserva datas na listagem
     ]),
   );
   abrir();
-  fireEvent.change(screen.getByLabelText("Período"), {
+  fireEvent.change(screen.getByLabelText("Período analisado"), {
     target: { value: "personalizado" },
   });
-  fireEvent.change(screen.getByLabelText("Período inicial"), {
+  fireEvent.change(screen.getByLabelText("Data inicial"), {
     target: { value: "2026-12-01" },
   });
-  fireEvent.change(screen.getByLabelText("Período final"), {
+  fireEvent.change(screen.getByLabelText("Data final"), {
     target: { value: "2026-12-04" },
   });
+  fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
   const card = screen.getByText("Total de solicitações").closest("a")!;
   expect(within(card).getByText("1")).toBeTruthy();
   expect(card.getAttribute("href")).toContain(
@@ -112,6 +113,72 @@ it("aplica período personalizado a todos os blocos e preserva datas na listagem
   expect(screen.getByText(/Recorte do painel:/).textContent).toContain(
     "01/12/2026 até 04/12/2026",
   );
+});
+it("aplica períodos rápidos imediatamente e preserva o filtro ao navegar", () => {
+  abrir();
+  const filtro = screen.getByLabelText(
+    "Período analisado",
+  ) as HTMLSelectElement;
+  expect(filtro.value).toBe("30");
+  expect(screen.queryByRole("button", { name: "Aplicar" })).toBeNull();
+  fireEvent.change(filtro, { target: { value: "7" } });
+  expect(
+    screen.getByRole("link", { name: "Ver solicitações" }).getAttribute("href"),
+  ).toContain("inicio=2026-12-01&fim=2026-12-07");
+  fireEvent.click(screen.getByRole("link", { name: "Ver solicitações" }));
+  fireEvent.click(screen.getByRole("link", { name: "Painel gerencial" }));
+  expect(
+    (screen.getByLabelText("Período analisado") as HTMLSelectElement).value,
+  ).toBe("7");
+  expect(screen.queryByRole("button", { name: "Aplicar" })).toBeNull();
+});
+it("mantém o recorte aplicado enquanto a competência é editada", () => {
+  abrir();
+  const href = screen
+    .getByRole("link", { name: "Ver solicitações" })
+    .getAttribute("href");
+  fireEvent.change(screen.getByLabelText("Período analisado"), {
+    target: { value: "competencia" },
+  });
+  const competencia = screen.getByLabelText("Competência") as HTMLSelectElement;
+  fireEvent.change(competencia, { target: { value: "12/2026" } });
+  expect(
+    screen.getByRole("link", { name: "Ver solicitações" }).getAttribute("href"),
+  ).toBe(href);
+  fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+  expect(
+    screen.getByRole("link", { name: "Ver solicitações" }).getAttribute("href"),
+  ).toContain("competencia=12%2F2026");
+  expect(
+    screen.getByText("Período analisado: Competência 12/2026"),
+  ).toBeTruthy();
+});
+it("impede aplicar datas incompletas ou invertidas sem alterar os dados", () => {
+  abrir();
+  const href = screen
+    .getByRole("link", { name: "Ver solicitações" })
+    .getAttribute("href");
+  fireEvent.change(screen.getByLabelText("Período analisado"), {
+    target: { value: "personalizado" },
+  });
+  fireEvent.change(screen.getByLabelText("Data inicial"), {
+    target: { value: "" },
+  });
+  expect(
+    screen.getByRole("button", { name: "Aplicar" }).hasAttribute("disabled"),
+  ).toBe(true);
+  fireEvent.change(screen.getByLabelText("Data inicial"), {
+    target: { value: "2026-12-07" },
+  });
+  fireEvent.change(screen.getByLabelText("Data final"), {
+    target: { value: "2026-12-01" },
+  });
+  expect(
+    screen.getByRole("button", { name: "Aplicar" }).hasAttribute("disabled"),
+  ).toBe(true);
+  expect(
+    screen.getByRole("link", { name: "Ver solicitações" }).getAttribute("href"),
+  ).toBe(href);
 });
 it("abre no painel e lista Solicitações da Conformidade abaixo no menu", () => {
   abrir();

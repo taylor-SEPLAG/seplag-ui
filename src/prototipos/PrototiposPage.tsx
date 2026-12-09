@@ -1199,6 +1199,7 @@ interface PrototypeSystemPageProps {
   profileExtraActions?: ReactNode;
   topbarContextControl?: ReactNode;
   topbarNotificationControl?: ReactNode;
+  hideAppSwitcher?: boolean;
 }
 
 export function PrototypeSystemPage({
@@ -1212,6 +1213,7 @@ export function PrototypeSystemPage({
   profileExtraActions,
   topbarContextControl,
   topbarNotificationControl,
+  hideAppSwitcher,
 }: Readonly<PrototypeSystemPageProps>) {
   const [perfilHeaderDestino, setPerfilHeaderDestino] = useState<HTMLDivElement | null>(null);
   const usarLayoutSigep = ["GESTÃO DE PESSOAS", "SIGEP", "FOLHA", "SICONFORM", "SICONFORME"].includes(nomeSistema);
@@ -1220,6 +1222,7 @@ export function PrototypeSystemPage({
     <SigepAppearanceScope enabled={usarLayoutSigep}>
       <LayoutSeplag
         nomeSistema={nomeSistema}
+        hideAppSwitcher={hideAppSwitcher}
         ambienteSistema={ambienteSistema ? "Protótipo" : ambienteSistema}
         sistemas={sistemas}
         logoSrc={usarLayoutSigep ? logoSeplagSigep : logoSeplag}

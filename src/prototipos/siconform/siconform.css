@@ -929,8 +929,10 @@ footer.sc-acoes {
   margin: 0;
 }
 
-.sc-portal--solicitacoes > .sc-resumos {
-  margin-top: 24px;
+.sc-portal--solicitacoes .sc-painel > .sc-resumos {
+  margin: 20px 0 0;
+  padding: 0 20px 20px;
+  border-bottom: 1px solid var(--sc-borda);
 }
 
 .sc-portal .sc-campo input:disabled {

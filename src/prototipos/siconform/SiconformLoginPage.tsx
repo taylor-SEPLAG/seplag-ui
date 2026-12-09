@@ -11,6 +11,11 @@ export function SiconformLoginPage() {
   const [mostrarRecuperacao, setMostrarRecuperacao] = useState(false);
   function entrar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    try {
+      sessionStorage.removeItem("sigep.siconform.periodo-gerencial");
+    } catch {
+      /* O acesso não depende do armazenamento. */
+    }
     navigate("/prototipos/siconform/inicio");
   }
   return (
