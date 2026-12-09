@@ -2186,3 +2186,49 @@ footer.sc-acoes {
 .sc-historico-resumo dd { margin: 0; color: #234568; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .sc-historico-resumo dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 400px) { .sc-historico-resumo dl { grid-template-columns: minmax(0, 1fr); } }
+.sc-documento-preview { width: 100%; height: 65vh; border: 1px solid #dce5ef; border-radius: 4px; background: #f8fafc; }
+.sc-documento-imagem { display: block; max-width: 100%; max-height: 65vh; margin: auto; object-fit: contain; }
+
+.sc-upload-opcional { width: 100%; }
+.sc-upload-opcional h3 { margin: 0 0 8px; color: #234568; font-size: 13px; font-weight: 600; }
+.sc-upload-opcional h3 span { color: #64748b; font-weight: 400; }
+.sc-upload-opcional .sc-upload-area { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 16px; padding: 16px 18px; border: 1px dashed #9db9db; border-radius: 6px; background: #fafcff; color: #476482; cursor: pointer; }
+.sc-upload-opcional .sc-upload-area input { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.sc-upload-opcional .sc-upload-area:focus-within { outline: 2px solid #1264b1; outline-offset: 3px; }
+.sc-upload-opcional .sc-upload-area:hover { background: #f1f7ff; border-color: #397cf5; }
+.sc-upload-escolher { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 4px; background: #347cf4; color: white; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.sc-upload-instrucao { flex: 1 1 220px; font-size: 13px; font-weight: 600; }
+.sc-upload-opcional .sc-upload-area small { flex: 1 1 200px; color: #7089a4; font-size: 12px; line-height: 1.5; }
+.sc-upload-opcional .sc-upload-area:has(input:disabled) { opacity: .65; cursor: wait; }
+
+.sc-arquivos.sc-arquivos-documentos { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.sc-arquivos.sc-arquivos-documentos > li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border: 1px solid #b4dfc5; border-radius: 5px; background: #f3faf5; min-width: 0; }
+.sc-arquivo-icone { display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 5px; background: #eaf2ff; color: #2477ef; }
+.sc-arquivo-info { flex: 1; min-width: 0; }
+.sc-arquivos-documentos .sc-arquivo-info a { color: #163b61; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; text-decoration: none; }
+.sc-arquivo-info small { display: block; margin-top: 3px; color: #7089a4; font-size: 12px; }
+.sc-arquivos-documentos .sc-arquivo-status { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 14px; background: #e0f5e7; color: #00894b; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.sc-arquivos-documentos button.sc-arquivo-visualizar,
+.sc-arquivos-documentos button.sc-arquivo-remover { display: grid; place-items: center; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: #397cf5; color: white; cursor: pointer; flex-shrink: 0; }
+.sc-arquivos-documentos button.sc-arquivo-remover { background: #ed4054; }
+.sc-arquivos-documentos button:hover { filter: brightness(.94); }
+.sc-arquivos-documentos button:focus-visible { outline: 2px solid #1264b1; outline-offset: 3px; }
+@media (max-width: 600px) { .sc-arquivos.sc-arquivos-documentos > li { flex-wrap: wrap; } .sc-arquivo-info { flex-basis: calc(100% - 48px); } }
+
+/* Ícone do anexo centralizado no indicador. */
+.sc-arquivos.sc-arquivos-documentos > li > .sc-arquivo-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  margin: 0;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  color: #2477ef;
+  background: #eaf2ff;
+  border-radius: 5px;
+}
+.sc-arquivos.sc-arquivos-documentos > li > .sc-arquivo-icone::before { display: block; line-height: 1; }

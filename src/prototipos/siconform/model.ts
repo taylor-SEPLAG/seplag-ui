@@ -369,6 +369,7 @@ export function carregar(): { chamados: Chamado[]; erro?: string } {
     const texto = localStorage.getItem(STORAGE);
     if (texto === null) {
       const iniciais = exemplos();
+      iniciais.push(exemploComDocumento(iniciais));
       return {
         chamados: [...iniciais, ...exemplosAbertos(iniciais)].sort((a, b) =>
           b.criadoEm.localeCompare(a.criadoEm),
@@ -455,6 +456,12 @@ export function carregar(): { chamados: Chamado[]; erro?: string } {
       const atualizados = [...normalizados, ...exemplosAbertos(normalizados)];
       salvar(atualizados);
       localStorage.setItem(STORAGE + ".abertos-v2", "1");
+      return { chamados: atualizados };
+    }
+    if (normalizados.length && !localStorage.getItem(STORAGE + ".documento-demo-v1")) {
+      const atualizados = [exemploComDocumento(normalizados), ...normalizados];
+      salvar(atualizados);
+      localStorage.setItem(STORAGE + ".documento-demo-v1", "1");
       return { chamados: atualizados };
     }
     return { chamados: normalizados };
@@ -713,4 +720,21 @@ export function definirPrioridade(
       },
     ],
   };
+}
+
+function exemploComDocumento(atuais: Chamado[]): Chamado {
+  const conteudo = 'BT /F1 18 Tf 50 770 Td (Documento demonstrativo - SICONFORM) Tj 0 -36 Td /F1 12 Tf (Solicitacao de ajuste da folha de pagamento.) Tj 0 -24 Td (Arquivo ficticio para testar a visualizacao de anexos.) Tj ET';
+  const objetos = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`.replaceAll('\n', '\n'),
+  ];
+  let pdf = '%PDF-1.4\n'.replaceAll('\n', '\n');
+  const offsets = [0];
+  objetos.forEach((objeto, indice) => { offsets.push(pdf.length); pdf += `${indice + 1} 0 obj\n${objeto}\nendobj\n`.replaceAll('\n', '\n'); });
+  const xref = pdf.length;
+  pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`.replaceAll('\n', '\n');
+  return criar({ ...vazio(), assunto: 'Demonstração de solicitação com documento anexado', solicitante: USUARIO_SICONFORM_LOGADO.nome, orgao: USUARIO_SICONFORM_LOGADO.orgao || 'SEPLAG', numeroFolha: '1', nomeFolha: 'Folha normal', competencia: '12/2026', escopo: 'Toda a folha', descricao: 'Registro demonstrativo para visualizar o PDF anexado no histórico da solicitação.' }, atuais, 'Setorial', undefined, [{ nome: 'documento-demonstrativo.pdf', dados: `data:application/pdf;base64,${btoa(pdf)}`, tamanho: pdf.length }]);
 }

@@ -315,27 +315,26 @@ function Arquivos({
   arquivos: Anexo[];
   remover?: (indice: number) => void;
 }) {
-  return (
-    <ul className="sc-arquivos">
+  const [visualizando, setVisualizando] = useState<Anexo | null>(null);
+  return (<>
+
+    <ul className="sc-arquivos sc-arquivos-documentos">
       {arquivos.map((arquivo, indice) => (
         <li key={`${arquivo.nome}-${indice}`}>
-          <a href={arquivo.dados} download={arquivo.nome}>
-            <i className="pi pi-paperclip" aria-hidden="true" />
-            {arquivo.nome}
-          </a>
-          <span>{Math.ceil(arquivo.tamanho / 1024)} KB</span>
-          {remover && (
-            <button
-              type="button"
-              aria-label={`Remover ${arquivo.nome}`}
-              onClick={() => remover(indice)}
-            >
-              <i className="pi pi-times" aria-hidden="true" />
-            </button>
-          )}
+          <i className="pi pi-file sc-arquivo-icone" aria-hidden="true" />
+          <div className="sc-arquivo-info">
+            <a href={arquivo.dados} download={arquivo.nome}>{arquivo.nome}</a>
+            <small>{Math.ceil(arquivo.tamanho / 1024)} KB</small>
+          </div>
+          <span className="sc-arquivo-status"><i className="pi pi-check-circle" aria-hidden="true" /> Documento anexado</span>
+          <button className="sc-arquivo-visualizar" type="button" title="Visualizar documento" onClick={() => setVisualizando(arquivo)} aria-label={`Visualizar ${arquivo.nome}`}><i className="pi pi-eye" aria-hidden="true" /></button>
+          {remover && <button className="sc-arquivo-remover" type="button" title="Remover documento" aria-label={`Remover ${arquivo.nome}`} onClick={() => remover(indice)}><i className="pi pi-trash" aria-hidden="true" /></button>}
         </li>
       ))}
     </ul>
+    <ModalSeplag visible={Boolean(visualizando)} titulo={visualizando?.nome ?? "Documento"} fechar={() => setVisualizando(null)} tamanho="min(1000px, 94vw)">
+      {visualizando && (/^data:application\/pdf[;,]/i.test(visualizando.dados) ? <iframe title={visualizando.nome} src={visualizando.dados} className="sc-documento-preview" /> : /^data:image\/(png|jpeg|gif|webp)[;,]/i.test(visualizando.dados) ? <img src={visualizando.dados} alt={visualizando.nome} className="sc-documento-imagem" /> : <p>Visualização indisponível para este formato. <a href={visualizando.dados} download={visualizando.nome}>Baixar documento</a></p>)}
+    </ModalSeplag></>
   );
 }
 
@@ -556,28 +555,26 @@ export function SiconformPage({
     }
   };
   const upload = (
-    <div className="sc-upload">
-      <label>
-        <i className="pi pi-paperclip" aria-hidden="true" /> Adicionar anexos
+    <div className="sc-upload sc-upload-opcional">
+      <h3>Anexos <span>(opcional)</span></h3>
+      <label className="sc-upload-area"
+        onDragOver={(e) => { e.preventDefault(); }}
+        onDrop={(e) => { e.preventDefault(); if (!lendo) void anexar(e.dataTransfer.files); }}
+      >
         <input
           type="file"
+          aria-label="Escolher arquivos anexos (opcional)"
           multiple
           accept=".pdf,.png,.jpg,.jpeg,.xls,.xlsx,.csv,.txt,.doc,.docx"
           disabled={lendo}
-          onChange={(e) => {
-            void anexar(e.target.files);
-            e.target.value = "";
-          }}
+          onChange={(e) => { void anexar(e.target.files); e.target.value = ""; }}
         />
+        <span className="sc-upload-escolher"><i className="pi pi-upload" aria-hidden="true" /> Escolher arquivo</span>
+        <span className="sc-upload-instrucao">Arraste e solte o arquivo aqui ou clique para selecionar</span>
+        <small>Formatos aceitos: PDF, PNG, JPG, XLS, XLSX, CSV, TXT, DOC, DOCX<br />Até 3 arquivos (máx. 2 MB cada)</small>
       </label>
-      <small>Até 3 arquivos de 2 MB cada.</small>
       {lendo && <span role="status">Carregando arquivos…</span>}
-      <Arquivos
-        arquivos={anexos}
-        remover={(indice) =>
-          setAnexos((atuais) => atuais.filter((_, i) => i !== indice))
-        }
-      />
+      <Arquivos arquivos={anexos} remover={(indice) => setAnexos((atuais) => atuais.filter((_, i) => i !== indice))} />
     </div>
   );
   const criarChamado = (e: FormEvent) => {
@@ -1670,7 +1667,6 @@ export function SiconformPage({
                 <p>{chamado.descricao}</p>
               </div>
             </SecaoProcessamentoFolha>
-
             <Pareceres chamado={chamado} />
             {!somenteConsulta &&
             !encerrado(chamado) &&
