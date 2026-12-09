@@ -412,7 +412,7 @@ export function SiconformPage({
   const [filtrosGerenciaisAbertos, setFiltrosGerenciaisAbertos] =
     useState(false);
   const [filtrosGerenciais, setFiltrosGerenciais] = useState(() =>
-    filtrosDoPainel(parametros),
+    ({ ...filtrosDoPainel(parametros), minhas: parametros.get("minhas") !== "0" }),
   );
   const [pagina, setPagina] = useState(0);
   const [tamanho, setTamanho] = useState(10);
@@ -421,7 +421,7 @@ export function SiconformPage({
     setSituacao(query.get("situacao") ?? "");
     setResponsavel(query.get("responsavel") ?? "");
     setSoAndamento(query.get("andamento") === "1");
-    setFiltrosGerenciais(filtrosDoPainel(query));
+    setFiltrosGerenciais({ ...filtrosDoPainel(query), minhas: query.get("minhas") !== "0" });
     setPagina(0);
   }, [location.search]);
   const alterarFiltroGerencial = <K extends keyof FiltrosGerenciais>(
@@ -784,7 +784,7 @@ export function SiconformPage({
                   tela === "novo"
                     ? "Nova solicitação"
                     : tela === "detalhe"
-                      ? (chamado?.protocolo ?? "Solicitação")
+                      ? (chamado?.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`) ?? "Solicitação")
                       : inicio
                         ? "Página Inicial"
                         : notificacoes
@@ -1623,7 +1623,7 @@ export function SiconformPage({
           <div className="sc-formulario">
             <div className="sc-toolbar">
               <div>
-                <span className="sc-protocolo">{chamado.protocolo}</span>
+                <span className="sc-protocolo">{chamado.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}</span>
                 <h2>{chamado.assunto}</h2>
                 <p>
                   Aberta em {dataHora(chamado.criadoEm)} por{" "}
@@ -1819,7 +1819,7 @@ export function SiconformPage({
         )}
         <ModalSeplag
           visible={Boolean(registroHistorico)}
-          titulo={`Histórico — ${registroHistorico?.protocolo ?? ""}`}
+          titulo={`Histórico — ${registroHistorico?.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`) ?? ""}`}
           fechar={() => setHistoricoId(undefined)}
           tamanho="min(760px, 94vw)"
           customFooter={
@@ -1831,7 +1831,20 @@ export function SiconformPage({
         >
           {registroHistorico && (
             <div className="sc-historico-modal">
-              <p>{registroHistorico.assunto}</p>
+              <header className="sc-historico-resumo" aria-label="Informações da solicitação">
+                <h3>{registroHistorico.assunto}</h3>
+                <dl>
+                  <div><dt>Situação</dt><dd>{registroHistorico.situacao}</dd></div>
+                  <div><dt>Prioridade</dt><dd>{registroHistorico.prioridade || "A definir"}</dd></div>
+                  <div><dt>Área responsável</dt><dd>{registroHistorico.responsavel}</dd></div>
+                  <div><dt>Competência</dt><dd>{registroHistorico.competencia}</dd></div>
+                  <div><dt>Folha</dt><dd>{registroHistorico.numeroFolha} — {nomeFolhaNaGrid(registroHistorico)}</dd></div>
+                  <div><dt>Abrangência</dt><dd>{registroHistorico.escopo}</dd></div>
+                  <div><dt>Órgão</dt><dd>{registroHistorico.orgao || "—"}</dd></div>
+                  <div><dt>Solicitante</dt><dd>{registroHistorico.solicitante}</dd></div>
+                  <div><dt>Aberta em</dt><dd>{dataHora(registroHistorico.criadoEm)}</dd></div>
+                </dl>
+              </header>
               <SecaoProcessamentoFolha
                 titulo="Histórico e interações"
                 icone="pi pi-history"

@@ -2128,3 +2128,61 @@ footer.sc-acoes {
   border-color: #0969da;
   color: #0969da;
 }
+
+/* Resumos da gestão com a paleta dos KPIs do painel. */
+.sc-painel > .sc-resumos > .sc-resumo {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #ffffff40;
+  border-radius: 8px;
+  background: linear-gradient(115deg, #3284c4, #1260b1);
+  color: #fff;
+  box-shadow: 0 3px 8px #143f6310;
+}
+.sc-painel > .sc-resumos > .sc-resumo:nth-child(2) { background: linear-gradient(115deg, #805bbb, #5d4498); }
+.sc-painel > .sc-resumos > .sc-resumo:nth-child(3) { background: linear-gradient(115deg, #138c96, #076674); }
+.sc-painel > .sc-resumos > .sc-resumo:nth-child(4) { background: linear-gradient(115deg, #258f60, #116c46); }
+.sc-painel > .sc-resumos > .sc-resumo::after {
+  content: "";
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  right: -60px;
+  bottom: -105px;
+  border-radius: 50%;
+  background: #ffffff0c;
+  box-shadow: 0 -20px 0 #ffffff08;
+  pointer-events: none;
+}
+.sc-painel > .sc-resumos > .sc-resumo > i {
+  flex-shrink: 0;
+  background: #ffffff1f;
+  border: 1px solid #ffffff50;
+  color: #fff;
+}
+.sc-painel > .sc-resumos > .sc-resumo span,
+.sc-painel > .sc-resumos > .sc-resumo strong { color: #fff; }
+.sc-painel > .sc-resumos > .sc-resumo span { font-weight: 600; }
+
+/* Contorno do botão de limpeza, independente da classe da biblioteca. */
+.sc-portal .sc-filtros .sc-limpar-filtros {
+  border: 1px solid #397cf5 !important;
+  border-radius: 4px;
+  background: #fff !important;
+  color: #0969da !important;
+  min-height: 40px;
+  padding: 0 14px;
+  box-shadow: none;
+}
+.sc-portal .sc-filtros .sc-limpar-filtros:hover {
+  background: #f0f6ff !important;
+  border-color: #0969da !important;
+}
+
+.sc-historico-resumo { padding: 16px; margin-bottom: 18px; background: #f8fafc; border: 1px solid #dce5ef; border-radius: 6px; }
+.sc-historico-resumo h3 { margin: 0 0 14px; color: #163b61; font-size: 17px; overflow-wrap: anywhere; }
+.sc-historico-resumo dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 18px; margin: 0; }
+.sc-historico-resumo dt { margin-bottom: 4px; color: #64748b; font-size: 12px; }
+.sc-historico-resumo dd { margin: 0; color: #234568; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .sc-historico-resumo dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .sc-historico-resumo dl { grid-template-columns: minmax(0, 1fr); } }
