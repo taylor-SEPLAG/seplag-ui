@@ -189,7 +189,7 @@ export function V2Form({
       ? source?.fim || ""
       : exceptionParent?.fim || referenceSource?.fim || "",
   );
-  const [legalId, setLegalId] = useState(inherited?.baseLegalId || "");
+  const [legalId, setLegalId] = useState((kind === "excecao" ? source?.baseLegalId : inherited?.baseLegalId) || "");
   const baseLegal =
     legalDocuments.find((document) => document.id === legalId)?.titulo ||
     (view || kind === "excecao" ? inherited?.baseLegal || "" : "");
@@ -423,6 +423,7 @@ export function V2Form({
         ).every(v2ValuesValid)
       : v2ValuesValid(makeInput());
   const validateIdentification = () => {
+    if (kind === "excecao" && !legalId) return "Selecione o amparo legal da exceção para avançar.";
     if (
       kind === "excecao" &&
       !perfil.trim() &&
@@ -439,7 +440,7 @@ export function V2Form({
     if (
       !tipos.length ||
       !start ||
-      (kind === "excecao" ? !baseLegal : !legalId) ||
+      !legalId ||
       ((kind === "padrao" || cargo.comissionado) && !jornada)
     )
       return "Preencha os campos obrigatórios da identificação e vigência.";
@@ -1031,6 +1032,7 @@ export function V2Form({
                       <option value="50min">50min</option>
                     </select>
                   </label>{" "}
+                  <div className="v2-legal-field"><DocumentosLegaisAssociadosSeplag disabled={view} label="Amparo legal" required options={legalDocuments} value={legalId ? [legalId] : []} onChange={ids=>setLegalId(ids[ids.length-1] || "")} onVisualizar={document=>setLegalPreview(document.id)} placeholder="Buscar documentos legais..." exibirNovoCadastro={false} compact expandirAoAbrir /></div>
                   <label className="v2-wide v2-exclusive-dedication">
                     <input
                       type="checkbox"

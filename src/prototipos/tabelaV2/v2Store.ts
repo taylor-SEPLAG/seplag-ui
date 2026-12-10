@@ -412,6 +412,7 @@ export const v2Conflicts = (records: V2Record[], input: V2Input, skip?: { record
 const conflictMessage = (tipos: string[]) =>
   "Já existe uma tabela cadastrada para o período informado. Tipo(s) de Vínculo em conflito: " + tipos.join(", ") + ". Revise a seleção ou utilize o versionamento da tabela existente.";
 const validateInput = (input: V2Input, allowMissingInheritedEditais = false): string | null => {
+  if(input.kind === "excecao" && (!input.baseLegalId?.trim() || !input.baseLegal.trim())) return "Selecione o amparo legal da exceção.";
   if(input.kind === "excecao" && V2_CARGOS.find(cargo=>cargo.id===input.cargoId)?.comissionado) return "Cargos comissionados não possuem tabelas de exceção.";
   if (input.kind === "excecao" && !input.perfil?.trim() && !input.local?.trim() && !input.horasTrabalhadas?.trim() && !input.dedicacaoExclusiva) return "Preencha ao menos um critério da parametrização da exceção.";
   if (!input.cargoId || !input.links.length || !input.inicio || !input.baseLegal.trim()) return "Preencha os campos obrigatórios.";
@@ -439,7 +440,7 @@ export const v2Create = (records: V2Record[], input: V2Input, actor = "Roberto J
     if (!parent) return { ok: false, message: "Selecione uma tabela de vencimentos de referência." };
     const commissioned = V2_CARGOS.find(cargo=>cargo.id===parent.cargoId)?.comissionado;
     if (commissioned && (!input.inicio || input.inicio < parent.inicio || (input.fim && input.fim < input.inicio) || (parent.fim && (!input.fim || input.fim > parent.fim || input.inicio > parent.fim)))) return {ok:false,message:"A vigência da exceção deve estar dentro da vigência das tabelas de referência."};
-    input = { ...input, cargoId: parent.cargoId, jornada: parent.jornada, inicio: commissioned ? input.inicio : parent.inicio, fim: commissioned ? input.fim : parent.fim, links: commissioned ? parent.links.map(link=>({...link,inicio:input.inicio,fim:input.fim})) : structuredClone(parent.links), editais: parent.editais, baseLegal: commissioned ? input.baseLegal : parent.baseLegal, baseLegalId: commissioned ? input.baseLegalId : parent.baseLegalId };
+    input = { ...input, cargoId: parent.cargoId, jornada: parent.jornada, inicio: commissioned ? input.inicio : parent.inicio, fim: commissioned ? input.fim : parent.fim, links: commissioned ? parent.links.map(link=>({...link,inicio:input.inicio,fim:input.fim})) : structuredClone(parent.links), editais: parent.editais, baseLegal: input.baseLegal, baseLegalId: input.baseLegalId };
   }
   const error = validateInput(input, input.kind === "excecao");
   if (error) return { ok: false, message: error };

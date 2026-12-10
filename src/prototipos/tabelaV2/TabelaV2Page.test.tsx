@@ -930,3 +930,13 @@ it('não oferece exceções para cargos comissionados e bloqueia acesso direto',
  render(<MemoryRouter initialEntries={[V2_BASE+'/excecao/nova?cargo=101']}><TabelaV2Page/></MemoryRouter>);
  expect(screen.getByRole('alert').textContent).toContain('Cargos comissionados não possuem tabelas de exceção.');
 });
+it('exige amparo legal próprio para avançar no cadastro da exceção',()=>{
+ render(<MemoryRouter initialEntries={[V2_BASE+'/excecao/nova?cargo=1&referencia='+v2Seed()[0].id]}><TabelaV2Page/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('checkbox',{name:'Possui dedicação exclusiva'}));
+ fireEvent.click(screen.getByRole('button',{name:'Avançar'}));
+ expect(screen.getByRole('alert').textContent).toContain('Selecione o amparo legal');
+ fireEvent.click(screen.getByPlaceholderText('Buscar documentos legais...'));
+ fireEvent.click(screen.getByRole('checkbox',{name:/LC.*500/}));
+ fireEvent.click(screen.getByRole('button',{name:'Avançar'}));
+ expect(screen.queryByRole('alert')).toBeNull();
+});
