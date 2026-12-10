@@ -178,7 +178,7 @@ export function SinoNotificacoes({ caixa, abrir }: Props) {
                       <span>
                         <strong>{TIPOS_NOTIFICACAO[item.tipo].titulo}</strong>
                         <span className="sc-notificacao-protocolo">
-                          {item.protocolo}
+                          {item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}
                         </span>
                         <span className="sc-notificacao-descricao">
                           {item.descricao}
@@ -337,7 +337,7 @@ export function CentralNotificacoes({ caixa, abrir }: Props) {
                   className="sc-notificacoes-texto"
                   onClick={() => abrir(item)}
                 >
-                  {item.protocolo}
+                  {item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}
                 </button>
                 <p>{item.descricao}</p>
                 <div className="sc-notificacao-meta">
@@ -349,7 +349,7 @@ export function CentralNotificacoes({ caixa, abrir }: Props) {
                 <BotaoSeplag
                   icon="pi pi-eye"
                   tooltip="Visualizar solicitação"
-                  aria-label={`Visualizar ${item.protocolo}`}
+                  aria-label={`Visualizar ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                   onClick={() => abrir(item)}
                 />
                 <BotaoSeplag
@@ -363,7 +363,7 @@ export function CentralNotificacoes({ caixa, abrir }: Props) {
                       ? "Marcar como não lida"
                       : "Marcar como lida"
                   }
-                  aria-label={`${caixa.lidas.includes(item.id) ? "Marcar como não lida" : "Marcar como lida"} ${item.protocolo}`}
+                  aria-label={`${caixa.lidas.includes(item.id) ? "Marcar como não lida" : "Marcar como lida"} ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)}`}
                   outlined
                   onClick={() =>
                     caixa.marcar(item.id, !caixa.lidas.includes(item.id))

@@ -17,7 +17,7 @@ import { Paginator } from "primereact/paginator";
 import { BotaoSeplag, BotaoVoltarSeplag } from "@componentes/Botao";
 import { BreadcrumbSeplag } from "@componentes/Breadcrumb";
 import { ModalSeplag } from "@componentes/Modal";
-import { PrototypeSystemPage } from "../PrototiposPage";
+import { SiconformShell } from "./SiconformShell";
 import { SecaoProcessamentoFolha } from "../folhaPagamento/SecaoProcessamentoFolha";
 import {
   ACOES,
@@ -718,7 +718,7 @@ export function SiconformPage({
     );
   };
   return (
-    <PrototypeSystemPage
+    <SiconformShell area={area}
       nomeSistema="SICONFORME"
       hideAppSwitcher
       nomeApresentacao={USUARIO_SICONFORM_LOGADO.nome}
@@ -1908,6 +1908,6 @@ export function SiconformPage({
           <p>As informações ainda não enviadas serão descartadas.</p>
         </ModalSeplag>
       </main>
-    </PrototypeSystemPage>
+    </SiconformShell>
   );
 }

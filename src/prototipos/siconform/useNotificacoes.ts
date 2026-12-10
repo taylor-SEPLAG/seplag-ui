@@ -73,9 +73,66 @@ export function useNotificacoes(
     window.addEventListener("storage", atualizar);
     return () => window.removeEventListener("storage", atualizar);
   }, [chave]);
-  const visiveis = itens.filter(
-    (item) => item.solicitante || item.destino === area,
-  );
+  const lerPreferencias = (): boolean[] => {
+    try {
+      const values = JSON.parse(
+        localStorage.getItem("siconform.notification-preferences") ?? "null",
+      );
+      return Array.isArray(values) &&
+        values.length === 5 &&
+        values.every((value) => typeof value === "boolean")
+        ? values
+        : [true, true, true, true, true];
+    } catch {
+      return [true, true, true, true, true];
+    }
+  };
+  const [preferencias, setPreferencias] = useState(lerPreferencias);
+  useEffect(() => {
+    const atualizar = () => setPreferencias(lerPreferencias());
+    window.addEventListener("siconform-preferences", atualizar);
+    window.addEventListener("storage", atualizar);
+    return () => {
+      window.removeEventListener("siconform-preferences", atualizar);
+      window.removeEventListener("storage", atualizar);
+    };
+  }, []);
+  const visiveis = itens
+    .filter((item) => {
+      if (area !== "Setorial") return item.solicitante || item.destino === area;
+      const chamado = chamados.find(
+        (registro) => registro.id === item.chamadoId,
+      );
+      if (!chamado) return false;
+      const normalizar = (valor: string) =>
+        valor.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+      const criadaPelaSetorial =
+        chamado.historico[0]?.area === "Setorial" &&
+        (normalizar(chamado.solicitante) === normalizar(usuario.nome) ||
+          Boolean(
+            usuario.orgao &&
+            normalizar(chamado.orgao) === normalizar(usuario.orgao),
+          ));
+      const aguardandoSetorial =
+        chamado.situacao === "Aguardando Setorial" &&
+        chamado.responsavel === "Setorial";
+      return (
+        criadaPelaSetorial ||
+        (aguardandoSetorial && item.destino === "Setorial")
+      );
+    })
+    .filter((item) => {
+      if (item.tipo === "devolucao" && item.destino === "Setorial")
+        return preferencias[2];
+      if (
+        item.destino === area &&
+        ["recebimento", "encaminhamento"].includes(item.tipo)
+      )
+        return preferencias[3];
+      if (item.solicitante) return preferencias[0];
+      if (item.destino === area) return preferencias[1];
+      return preferencias[0];
+    });
   // Gravar antes de navegar: a troca de rota desmonta esta caixa.
   const atualizar = (lidas: string[]) => {
     const proxima = { itens, lidas };

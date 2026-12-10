@@ -2232,3 +2232,10 @@ footer.sc-acoes {
   border-radius: 5px;
 }
 .sc-arquivos.sc-arquivos-documentos > li > .sc-arquivo-icone::before { display: block; line-height: 1; }
+
+/* Título da gestão com a mesma hierarquia das demais páginas. */
+.sc-painel > .sc-toolbar:has(+ .sc-resumos) h2 {
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 700;
+}

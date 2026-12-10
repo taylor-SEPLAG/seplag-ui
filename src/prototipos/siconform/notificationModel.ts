@@ -162,7 +162,7 @@ export function filtrarNotificacoes(
       (!filtros.fim || dia <= filtros.fim) &&
       (!busca ||
         normalizar(
-          `${item.protocolo} ${TIPOS_NOTIFICACAO[item.tipo].titulo} ${item.descricao}`,
+          `${item.protocolo} ${item.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`)} ${TIPOS_NOTIFICACAO[item.tipo].titulo} ${item.descricao}`,
         ).includes(busca))
     );
   });
