@@ -1,0 +1,8 @@
+// @vitest-environment jsdom
+import {afterEach,it,expect} from 'vitest';
+import {v2Seed,v2Create,v2CloseException} from './v2Store';
+afterEach(()=>{localStorage.clear();sessionStorage.clear();});
+function data(){const parent=structuredClone(v2Seed()[1]);const result=v2Create([parent],{...parent,kind:'excecao',parentId:parent.id,perfil:'Auditoria'});if(!result.ok)throw Error(result.message);return result;}
+it.each(['prototype-vinculos-v2','prototype-ingresso-registros'])('bloqueia encerramento com referência em %s',key=>{const result=data();localStorage.setItem(key,JSON.stringify([{id:'association',tabelaReferenciaId:result.record.id}]));const response=v2CloseException(result.records,result.record.id,'2026-10-01','Motivo');expect(response.ok).toBe(false);if(!response.ok)expect(response.message).toContain('vínculos ou ingressos');expect(result.record.encerramento).toBeUndefined();});
+it('verifica referência por tabela em sessão e permite encerrar após remoção',()=>{const result=data();sessionStorage.setItem('prototype-ingresso-registros',JSON.stringify([{tabelaVencimentos:{id:result.record.tableId}}]));expect(v2CloseException(result.records,result.record.id,'2026-10-01','Motivo').ok).toBe(false);sessionStorage.removeItem('prototype-ingresso-registros');expect(v2CloseException(result.records,result.record.id,'2026-10-01','Motivo').ok).toBe(true);});
+it('não confunde outras tabelas nem histórico de alterações com referência atual',()=>{const result=data();localStorage.setItem('sigep:vinculos:administracao:v1',JSON.stringify({alteracoes:{v1:{tabelaReferenciaId:'outra-tabela'}},auditoria:[{tabelaReferenciaId:result.record.id}]}));expect(v2CloseException(result.records,result.record.id,'2026-10-01','Motivo').ok).toBe(true);});

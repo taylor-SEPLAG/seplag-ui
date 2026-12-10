@@ -486,3 +486,56 @@
 .v2-rga-confirm-notice i { color: #399cfa; }
 .v2-rga-confirm-summary.v2-info-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 16px 0 0; padding: 14px; gap: 16px 24px; border: 1px solid #e1e8f0; background: #f7f9fb; }
 .v2-rga-confirm.v2-confirm > .v2-footer { justify-content: flex-end; gap: 10px; margin: 0; padding: 16px 22px; border-top: 1px solid #e1e8f0; }
+
+.v2-nested-exceptions { padding:16px 18px; margin:4px 0 8px 16px; background:#f7f9fc; border-left:2px solid #dce5ef; }
+.v2-nested-exceptions > header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:14px; }
+.v2-nested-exceptions h4 { margin:0 0 5px; color:#173b5c; font-size:14px; }
+.v2-nested-exceptions p { margin:0; color:#64748b; font-size:12px; }
+.v2-nested-exceptions label,.v2-close-dialog > label { display:grid; gap:6px; font-size:13px; }
+.v2-nested-exceptions select,.v2-close-dialog input,.v2-close-dialog textarea { padding:9px; border:1px solid #bfd0e2; border-radius:4px; background:white; color:#234568; font:inherit; }
+.v2-exception-toggle { display:inline-flex; align-items:center; gap:8px; padding:6px 10px; border:1px solid #c9d9eb; border-radius:5px; background:#f3f7fc; color:#1264b1; cursor:pointer; }
+.v2-exception-toggle i { font-size:11px; }
+.v2-parent-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px 20px; margin:16px 0; }.v2-parent-summary dt { color:#64748b; font-size:12px; margin-bottom:4px; }.v2-parent-summary dd { margin:0; color:#234568; font-size:13px; }
+.v2-exception-backdrop { position:fixed; inset:0; z-index:2200; display:grid; place-items:center; padding:20px; background:#10284066; }.v2-close-dialog { width:700px; max-width:100%; max-height:90vh; overflow:auto; padding:24px; background:white; border-radius:8px; }.v2-close-dialog h2 { margin-top:0; font-size:20px; }.v2-close-dialog > label { margin:16px 0; }.v2-close-dialog textarea { min-height:90px; }
+@media(max-width:700px){.v2-parent-summary{grid-template-columns:repeat(2,minmax(0,1fr));}.v2-nested-exceptions > header{align-items:flex-start;flex-direction:column;}}
+.v2-nested-exceptions .v2-status.encerrada { background:#f1f3f5; color:#667085; border-color:#d0d5dd; }
+.v2-history-exception { padding:14px; margin-top:16px; background:#f8fafc; border:1px solid #e0e7ef; border-radius:5px; }.v2-history-exception summary { cursor:pointer; color:#234568; font-weight:600; }
+.v2-exceptions-pager { flex-wrap:wrap; gap:8px; margin-top:12px; }.v2-exceptions-pager > label { display:inline-flex; align-items:center; gap:8px; font-size:12px; }.v2-exceptions-pager > span:first-child { margin-right:auto; color:#64748b; font-size:12px; }
+
+.v2-exceptions-pager.tv-journey-history-pager { display:flex; justify-content:center; align-items:center; gap:14px; padding:16px 0 4px; margin-top:0; }
+.v2-exceptions-pager > button { display:inline-flex; align-items:center; justify-content:center; width:38px; height:40px; padding:0; border:0; background:transparent; color:#1264b1; border-radius:5px; cursor:pointer; }
+.v2-exceptions-pager > button:disabled { color:#a4adbb; cursor:default; }
+.v2-exceptions-pager > span[aria-current] { display:inline-flex; align-items:center; justify-content:center; min-width:38px; height:40px; margin:0; color:#1264b1; font-size:14px; }
+.v2-exceptions-pager > label { margin-left:6px; }
+.v2-exceptions-pager select { min-width:78px; height:48px; padding:0 12px; background:#fff; border:1px solid #cdd6e2; border-radius:6px; color:#234568; font-size:14px; }
+.v2-pager-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+.v2-exceptions-pager > span[aria-current="page"] { font-weight: 400; }
+
+.v2-exceptions-pager.tv-journey-history-pager > label select,
+.v2-exceptions-pager.tv-journey-history-pager > label select option {
+  font-weight: 400;
+}
+
+/* Cabeçalho das exceções alinhado ao início da grid interna. */
+.v2-nested-exceptions > header,
+.v2-nested-exceptions > header > div,
+.v2-nested-exceptions > header h4,
+.v2-nested-exceptions > header p {
+  text-align: left;
+  justify-content: flex-start;
+  margin-left: 0;
+  padding-left: 0;
+}
+.v2-nested-exceptions > header > div { width: 100%; }
+
+/* Texto das seleções sem herdar o negrito dos rótulos. */
+.v2-page .v2-form-grid label > select,
+.v2-page .v2-form-grid label > select option,
+.v2-page .v2-form-grid .v2-location-field select {
+  font-weight: 400;
+}
+
+/* Rótulos do resumo da tabela de referência em destaque. */
+.v2-parent-summary dt { font-weight: 700; }
+.v2-commissioned-exceptions { margin-top:18px; }.v2-commissioned-exceptions > header { margin-bottom:14px; text-align:left; }.v2-commissioned-exceptions h4 { font-size:16px; color:#173b5c; margin:0; }

@@ -1,3 +1,4 @@
+import { v2ExceptionUsage } from "./v2Dependencies";
 import { cargosComissionadosIniciais } from "../controleVagasComissionados/cargosComissionadosStore";
 export type V2Remuneracao = { tipo: "subsidio" | "gratificacao"; valor: string; baseCalculo?: string; valorCalculado?: string };
 export type V2Matrix = { columns: string[]; rows: { name: string; values: string[] }[] };
@@ -24,6 +25,8 @@ export type V2Record = {
   tableNumber?: number;
   version: number;
   kind: V2Kind;
+  parentId?: string;
+  encerramento?: { data: string; justificativa: string };
   cargoId: number;
   jornada?: string;
   editais?: string[];
@@ -301,6 +304,7 @@ export const v2RgaMatrix = (matrix: V2Matrix, percent: number): V2Matrix => ({
 });
 export const v2Hours = (jornada: string) => Number(jornada.match(/\d+/)?.[0] || 0);
 export const v2Status = (record: V2Record, on = today()): "Vigente" | "Futura" | "Encerrada" => {
+  if (record.kind === "excecao" && record.encerramento && record.encerramento.data <= on) return "Encerrada";
   if (record.inicio > on) return "Futura";
   const applicable = record.links.some((link) => link.inicio <= on && (!link.fim || link.fim >= on));
   return applicable && (!record.fim || record.fim >= on) ? "Vigente" : "Encerrada";
@@ -386,6 +390,7 @@ export const v2Conflicts = (records: V2Record[], input: V2Input, skip?: { record
   const conflicts = new Set<string>();
   input.links.forEach((link) => records.forEach((record) => {
     if (record.kind !== input.kind || record.cargoId !== input.cargoId) return;
+    if (input.kind === "excecao" && record.parentId !== input.parentId) return;
     if (input.kind === "padrao" && record.jornada !== input.jornada) return;
     if (input.kind === "excecao" && ((record.perfil || "") !== (input.perfil || "") || (record.local || "") !== (input.local || "") || (record.horasTrabalhadas || "") !== (input.horasTrabalhadas || ""))) return;
     record.links.forEach((existing) => {
@@ -407,6 +412,8 @@ export const v2Conflicts = (records: V2Record[], input: V2Input, skip?: { record
 const conflictMessage = (tipos: string[]) =>
   "Já existe uma tabela cadastrada para o período informado. Tipo(s) de Vínculo em conflito: " + tipos.join(", ") + ". Revise a seleção ou utilize o versionamento da tabela existente.";
 const validateInput = (input: V2Input, allowMissingInheritedEditais = false): string | null => {
+  if(input.kind === "excecao" && V2_CARGOS.find(cargo=>cargo.id===input.cargoId)?.comissionado) return "Cargos comissionados não possuem tabelas de exceção.";
+  if (input.kind === "excecao" && !input.perfil?.trim() && !input.local?.trim() && !input.horasTrabalhadas?.trim() && !input.dedicacaoExclusiva) return "Preencha ao menos um critério da parametrização da exceção.";
   if (!input.cargoId || !input.links.length || !input.inicio || !input.baseLegal.trim()) return "Preencha os campos obrigatórios.";
   if (input.kind === "padrao" && !input.jornada) return "Selecione a Jornada.";
   if (input.origem !== "RGA" && input.origem !== "RGA em lote" && input.links.some((link) => link.tipo === "Contrato Temporário") && !input.editais?.length && !allowMissingInheritedEditais) return "Selecione ao menos um Edital / Processo Seletivo.";
@@ -427,7 +434,14 @@ const validateInput = (input: V2Input, allowMissingInheritedEditais = false): st
 export type V2Result = { ok: true; records: V2Record[]; record: V2Record } | { ok: false; message: string };
 export const v2Create = (records: V2Record[], input: V2Input, actor = "Roberto Junior"): V2Result => {
   records = v2AssignTableNumbers(records);
-  const error = validateInput(input);
+  if (input.kind === "excecao") {
+    const parent = records.find((item) => item.id === input.parentId && item.kind === "padrao");
+    if (!parent) return { ok: false, message: "Selecione uma tabela de vencimentos de referência." };
+    const commissioned = V2_CARGOS.find(cargo=>cargo.id===parent.cargoId)?.comissionado;
+    if (commissioned && (!input.inicio || input.inicio < parent.inicio || (input.fim && input.fim < input.inicio) || (parent.fim && (!input.fim || input.fim > parent.fim || input.inicio > parent.fim)))) return {ok:false,message:"A vigência da exceção deve estar dentro da vigência das tabelas de referência."};
+    input = { ...input, cargoId: parent.cargoId, jornada: parent.jornada, inicio: commissioned ? input.inicio : parent.inicio, fim: commissioned ? input.fim : parent.fim, links: commissioned ? parent.links.map(link=>({...link,inicio:input.inicio,fim:input.fim})) : structuredClone(parent.links), editais: parent.editais, baseLegal: commissioned ? input.baseLegal : parent.baseLegal, baseLegalId: commissioned ? input.baseLegalId : parent.baseLegalId };
+  }
+  const error = validateInput(input, input.kind === "excecao");
   if (error) return { ok: false, message: error };
   const conflicts = v2Conflicts(records, input);
   if (conflicts.length) return { ok: false, message: conflictMessage(conflicts) };
@@ -448,6 +462,14 @@ export const v2Version = (
   records = v2AssignTableNumbers(records);
   const source = records.find((record) => record.id === sourceId);
   if (!source) return { ok: false, message: "Tabela de origem não encontrada." };
+  if (source.kind === "excecao") {
+    const parent = records.find((item) => item.id === source.parentId && item.kind === "padrao");
+    if (v2Status(source) === "Encerrada") return { ok: false, message: "Não é permitido versionar uma exceção encerrada." };
+    if (!parent || input.inicio < parent.inicio || (parent.fim && (!input.fim || input.fim > parent.fim))) return { ok: false, message: "A vigência deve respeitar a tabela principal." };
+    const limit = [input.fim, parent.fim, source.encerramento?.data].filter((value): value is string => Boolean(value)).sort()[0];
+    if (limit && input.inicio > limit) return { ok: false, message: "A nova versão não pode reativar uma exceção encerrada." };
+    input = { ...input, fim: limit, links: input.links.map(link=>({...link,fim:limit})), parentId: parent.id, encerramento: source.encerramento };
+  }
   const selected = [...new Set(selectedTypes)];
   if (input.links.length !== selected.length || input.links.some((link) => !selected.includes(link.tipo))) return { ok: false, message: "Os vínculos da nova versão devem coincidir com a seleção." };
   if (!selected.length || selected.some((tipo) => !v2VisibleLinks(source).some((link) => link.tipo === tipo))) return { ok: false, message: "Selecione os vínculos da nova versão." };
@@ -464,6 +486,7 @@ export const v2Version = (
     source.links.find((link) => link.tipo === tipo)?.incideRga !== input.links.find((link) => link.tipo === tipo)?.incideRga || source.links.find((link) => link.tipo === tipo)?.percentualRga !== input.links.find((link) => link.tipo === tipo)?.percentualRga);
   const updatedSource: V2Record = {
     ...source,
+    fim: split ? source.fim : source.fim && source.fim < ended ? source.fim : ended,
     links: source.links.map((link) => selected.includes(link.tipo)
       ? { ...link, fim: link.fim && link.fim < ended ? link.fim : ended } : link),
     events: [...source.events, { id: id(), label: split ? "Tipos de Vínculo separados" : "Vigência encerrada",
@@ -486,15 +509,30 @@ export const v2Version = (
           (input.links.find((link) => link.tipo === tipo)?.percentualRga ? " (" + input.links.find((link) => link.tipo === tipo)?.percentualRga + "%)" : "")).join("; ") + ".",
         when, actor, tipos: changedIncidence }] : [])],
   };
-  return { ok: true, records: [...records.map((item) => item.id === source.id ? updatedSource : item), record], record };
+  let next = [...records.map((item) => item.id === source.id ? updatedSource : item), record];
+  if (source.kind === "padrao") {
+    for (const exception of v2Latest(records).filter((item) => item.kind === "excecao" && item.parentId === source.id)) {
+      const eligible = (!exception.fim || exception.fim >= record.inicio) && (!exception.encerramento || exception.encerramento.data > record.inicio) && exception.inicio <= record.inicio;
+      const oldEnd = !exception.fim || exception.fim > ended ? ended : exception.fim;
+      const retained = split && exception.links.some(link=>!selected.includes(link.tipo));
+      next = next.map((item) => item.id === exception.id ? { ...item, fim: retained ? item.fim : oldEnd, links: item.links.map((link) => selected.includes(link.tipo) ? ({...link, fim: !link.fim || link.fim > oldEnd ? oldEnd : link.fim}) : link) } : item);
+      if (!eligible) continue;
+      const ending = [record.fim, exception.encerramento?.data].filter((value): value is string => Boolean(value)).sort()[0];
+      const links = exception.links.filter((link) => selected.includes(link.tipo)).map((link) => ({...link, inicio: record.inicio, fim: ending}));
+      if (!links.length) continue;
+      next.push({ ...exception, id: id(), version: exception.version + 1, previousId: exception.id, parentId: record.id, inicio: record.inicio, fim: ending, links, criadoEm: when, responsavel: actor, events: [{id:id(), label:"Exceção transportada", detail:"Transportada para " + v2TableDisplayId(record) + " V" + record.version + ".", when, actor, tipos:links.map(link=>link.tipo)}] });
+    }
+  }
+  return { ok: true, records: next, record };
 };
 export const v2Applicable = (
   records: V2Record[], criteria: { cargoId: number; jornada: string; tipo: string; perfil?: string; local?: string; horasTrabalhadas?: string }, on: string,
 ): V2Record | undefined => {
   const matches = records.filter((record) =>
     record.cargoId === criteria.cargoId &&
+    !(record.kind === "excecao" && record.encerramento && record.encerramento.data <= on) &&
     (record.kind === "excecao"
-      ? (!record.perfil || record.perfil === criteria.perfil) && (!record.local || record.local === criteria.local) && (!record.horasTrabalhadas || record.horasTrabalhadas === criteria.horasTrabalhadas)
+      ? (!record.jornada || record.jornada === criteria.jornada) && (!record.perfil || record.perfil === criteria.perfil) && (!record.local || record.local === criteria.local) && (!record.horasTrabalhadas || record.horasTrabalhadas === criteria.horasTrabalhadas)
       : record.jornada === criteria.jornada) &&
     record.links.some((link) => link.tipo === criteria.tipo && link.inicio <= on && (!link.fim || link.fim >= on)) &&
     record.inicio <= on && (!record.fim || record.fim >= on));
@@ -645,6 +683,13 @@ export const v2CreateCommissionedPair = (records: V2Record[], input: V2Input, su
   if (!V2_CARGOS.find((cargo) => cargo.id === input.cargoId)?.comissionado) return { ok: false, message: "Selecione um cargo comissionado." };
   const inputs = v2CommissionedInputs({ ...input, commissionPairId: id() }, subsidy, percent);
   if (inputs.some((item) => !v2ValuesValid(item))) return { ok: false, message: "Informe o subsídio e um percentual de gratificação maior que zero e de até 100%." };
+  if(input.kind === "excecao") {
+    for(const candidate of inputs) {
+      const parent = v2Latest(records,"padrao").find(item=>item.cargoId===input.cargoId && item.jornada===input.jornada && item.links.some(link=>link.tipo===candidate.links[0].tipo) && item.inicio<=input.inicio && (!item.fim || item.fim>=input.inicio));
+      if(!parent)return {ok:false,message:"Cadastre as duas tabelas principais para a jornada selecionada antes de cadastrar a exceção."};
+      candidate.parentId=parent.id;
+    }
+  }
   const subsidyResult = v2Create(records, inputs[0], actor);
   if (!subsidyResult.ok) return subsidyResult;
   const gratificationResult = v2Create(subsidyResult.records, inputs[1], actor);
@@ -698,3 +743,25 @@ export const v2CommissionedViewValues = (records: V2Record[], source: V2Record) 
   const tableIds = new Set(companion.map(record => record.tableId));
   return { subsidy: source.remuneracao?.valor || "", percent: tableIds.size === 1 ? companion[0]?.remuneracao?.valor || "" : "" };
 };
+
+export function v2CloseException(records: V2Record[], recordId: string, end: string, reason: string, actor = "Roberto Junior", cascade = true): V2Result {
+  const source = records.find(item => item.id === recordId);
+  if (!source || source.kind !== "excecao") return {ok:false,message:"Somente exceções podem ser encerradas."};
+  if (v2Status(source) === "Encerrada") return {ok:false,message:"Esta exceção já está encerrada."};
+  const usage = v2ExceptionUsage(source);
+  if (usage) return {ok:false,message:usage};
+  if(cascade && source.commissionPairId && V2_CARGOS.find(cargo=>cargo.id===source.cargoId)?.comissionado) {
+    const companions=v2Latest(records,"excecao").filter(item=>item.id!==source.id && item.commissionPairId===source.commissionPairId && v2Status(item)!=="Encerrada");
+    if(companions.length){
+      const first=v2CloseException(records,source.id,end,reason,actor,false);if(!first.ok)return first;
+      let next=first.records;
+      for(const companion of companions){const closed=v2CloseException(next,companion.id,end,reason,actor,false);if(!closed.ok)return closed;next=closed.records;}
+      return {...first,records:next};
+    }
+  }
+  const parent = records.find(item => item.id === source.parentId);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(end) || !Number.isFinite(Date.parse(end)) || end < source.inicio || (source.fim && end > source.fim) || (parent?.fim && end > parent.fim)) return {ok:false,message:"Informe uma data dentro da vigência permitida."};
+  if (!reason.trim()) return {ok:false,message:"Informe a justificativa."};
+  const record = {...source, fim:end, encerramento:{data:end,justificativa:reason.trim()}, links:source.links.map(link=>({...link,fim:link.fim && link.fim < end ? link.fim : end})), events:[...source.events,{id:id(),label:"Exceção encerrada",detail:"Encerramento em " + v2Date(end) + ". Justificativa: " + reason.trim(),when:timestamp(),actor,tipos:source.links.map(link=>link.tipo)}]};
+  return {ok:true,record,records:records.map(item=>item.id===source.id?record:item.id===source.parentId?{...item,events:[...item.events,{id:id(),label:"Exceção encerrada",detail:"Exceção " + v2TableDisplayId(source) + " encerrada em " + v2Date(end) + ". Justificativa: " + reason.trim(),when:timestamp(),actor,tipos:source.links.map(link=>link.tipo)}]}:item)};
+}

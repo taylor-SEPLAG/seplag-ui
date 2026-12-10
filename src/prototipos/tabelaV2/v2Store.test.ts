@@ -68,7 +68,7 @@ describe("Tabela V2", () => {
   it("omite versões futuras e encerradas da seleção do lote", () => {
     const current = structuredClone(v2Seed()[0]);
     const future = { ...structuredClone(current), id: "future-rga", tableId: "TV2-FUT",
-      inicio: "2026-11-01", links: current.links.map((link) => ({ ...link, inicio: "2026-11-01" })) };
+      inicio: "2099-11-01", links: current.links.map((link) => ({ ...link, inicio: "2099-11-01" })) };
     const ended = { ...structuredClone(current), id: "ended-rga", tableId: "TV2-END", fim: "2026-08-31" };
     expect(v2RgaCandidates([current, future, ended], "2026-09-25").map((record) => record.id)).toEqual([current.id]);
   });
@@ -88,7 +88,7 @@ describe("Tabela V2", () => {
   });
   it("faz a exceção prevalecer para vínculos, perfil e local correspondentes", () => {
     const exception: V2Input = {
-      ...input, kind: "excecao", cargoId: 1, jornada: undefined, perfil: "Auditoria", local: "SEFAZ",
+      ...input, kind: "excecao", parentId: v2Seed().find(item=>item.jornada === "40 horas")!.id, cargoId: 1, jornada: undefined, perfil: "Auditoria", local: "SEFAZ",
       links: [{ tipo: "Nomeado Efetivo", inicio: "2026-10-01", incideRga: false }],
     };
     const created = v2Create(v2Seed(), exception);
@@ -99,7 +99,7 @@ describe("Tabela V2", () => {
   });
 
   it("aplica exceção com horas trabalhadas somente às horas correspondentes", () => {
-    const exception: V2Input = { ...input, kind: "excecao", cargoId: 1, jornada: undefined, perfil: "Auditoria", local: "SEFAZ", horasTrabalhadas: "6h" };
+    const exception: V2Input = { ...input, kind: "excecao", parentId: v2Seed().find(item=>item.jornada === "20 horas")!.id, cargoId: 1, jornada: undefined, perfil: "Auditoria", local: "SEFAZ", horasTrabalhadas: "6h" };
     const created = v2Create(v2Seed(), exception);
     expect(created.ok).toBe(true);
     if (!created.ok) return;
@@ -118,15 +118,15 @@ describe("Tabela V2", () => {
   it("mantém a versão vigente consultável quando já existe uma versão futura", () => {
     const source = v2Seed()[1];
     const future: V2Input = {
-      kind: "padrao", cargoId: source.cargoId, jornada: source.jornada, inicio: "2026-11-01",
-      links: source.links.map((link) => ({ ...link, inicio: "2026-11-01" })),
+      kind: "padrao", cargoId: source.cargoId, jornada: source.jornada, inicio: "2099-11-01",
+      links: source.links.map((link) => ({ ...link, inicio: "2099-11-01" })),
       matrix: source.matrix, baseLegal: "Lei 456/2026", observacao: "", origem: "Manual",
     };
     const result = v2Version(v2Seed(), source.id, source.links.map((link) => link.tipo), future);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(v2Latest(result.records, "padrao").find((record) => record.tableId === source.tableId)?.id).toBe(source.id);
-    expect(v2Applicable(result.records, { cargoId: 1, jornada: "30 horas", tipo: "Nomeado Efetivo" }, "2026-11-02")?.id).toBe(result.record.id);
+    expect(v2Applicable(result.records, { cargoId: 1, jornada: "30 horas", tipo: "Nomeado Efetivo" }, "2099-11-02")?.id).toBe(result.record.id);
   });
 
   it("usa estrutura de subsídio para cargo exclusivamente comissionado", () => {
@@ -203,7 +203,7 @@ it("valida editais em homologação e preserva associações nas versões", () =
   expect(created.ok).toBe(true);
   if (!created.ok) return;
   const version = v2Version(created.records, created.record.id, ["Contrato Temporário"], {
-    ...temporary, inicio: "2026-11-01", links: temporary.links.map((link) => ({ ...link, inicio: "2026-11-01" })),
+    ...temporary, inicio: "2099-11-01", links: temporary.links.map((link) => ({ ...link, inicio: "2099-11-01" })),
   });
   expect(version.ok).toBe(true);
   if (!version.ok) return;
@@ -229,9 +229,9 @@ it("rejeita valor fixo para cargo não comissionado e preserva matriz no RGA", (
 
 it("aplica RGA à exceção vigente e preserva seus critérios e editais", () => {
   const source = { ...structuredClone(v2Seed()[0]), id: "exception-rga-v1", tableId: "EX-RGA",
-    kind: "excecao" as const, jornada: undefined, perfil: "Auditoria", local: "SEFAZ",
+    kind: "excecao" as const, parentId: v2Seed()[0].id, jornada: v2Seed()[0].jornada, perfil: "Auditoria", local: "SEFAZ",
     editais: [V2_EDITAIS[0].id], links: [{ tipo: "Contrato Temporário", inicio: "2026-01-01", incideRga: false }] };
-  const result = v2ApplyIndividualRga([source], source.id, 5, "2026-10-01", "", "Lei 999/2026", "", "");
+  const result = v2ApplyIndividualRga([v2Seed()[0], source], source.id, 5, "2026-10-01", "", "Lei 999/2026", "", "");
   expect(result.ok).toBe(true);
   if (!result.ok) return;
   expect(result.record).toMatchObject({ kind: "excecao", perfil: "Auditoria", local: "SEFAZ", editais: source.editais, origem: "RGA" });
@@ -292,7 +292,7 @@ it("numera tabelas novas e preserva o ID no versionamento e na RGA", () => {
   if (!created.ok) return;
   expect(v2TableDisplayId(created.record)).toBe("TV-0005");
   const version = v2Version(created.records, created.record.id, ["Nomeado Efetivo"], {
-    ...input, inicio: "2026-11-01", links: input.links.map((link) => ({ ...link, inicio: "2026-11-01" })),
+    ...input, inicio: "2099-11-01", links: input.links.map((link) => ({ ...link, inicio: "2099-11-01" })),
   });
   expect(version.ok).toBe(true);
   if (!version.ok) return;
@@ -378,7 +378,7 @@ it("não persiste metade do versionamento quando a vigência do Nomeado Efetivo 
   const candidate = { ...input, cargoId: 101, jornada: "40 horas", inicio: "2026-01-01" };
   const pair = v2CreateCommissionedPair([], candidate, "7000", "85");
   if (!pair.ok) throw new Error(pair.message);
-  pair.records[1] = { ...pair.records[1], inicio: "2026-11-01" };
+  pair.records[1] = { ...pair.records[1], inicio: "2099-11-01" };
   const before = JSON.stringify(pair.records);
   const result = v2VersionCommissionedPair(pair.records, pair.created[0].id, {
     ...candidate, inicio: "2026-10-01", remuneracao: { tipo: "subsidio", valor: "8000" },

@@ -11,7 +11,7 @@ export function TabelaV2Page() {
   const cargoId = Number(params.get("cargo")) || undefined;
   if (location.pathname.endsWith("/aplicar-rga")) return <V2IndividualRgaPage key={location.search} sourceId={params.get("registro") || ""} />;
   if (location.pathname.endsWith("/rga-em-lote")) return <V2RgaPage />;
-  if (location.pathname.endsWith("/excecao/nova")) return <V2Form key={location.pathname + location.search} kind="excecao" cargoId={cargoId} />;
+  if (location.pathname.endsWith("/excecao/nova")) return <V2Form key={location.pathname + location.search} kind="excecao" cargoId={cargoId} referenceId={params.get("referencia") || undefined} />;
   if (location.pathname.endsWith("/visualizar") || location.pathname.endsWith("/versionar")) {
     const record = v2Read().find((item) => item.id === params.get("registro"));
     if (record) return <V2Form key={location.pathname + record.id} kind={record.kind} sourceId={record.id} view={location.pathname.endsWith("/visualizar")} />;

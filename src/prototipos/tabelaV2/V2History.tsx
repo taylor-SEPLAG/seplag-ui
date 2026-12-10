@@ -95,10 +95,11 @@ export function V2HistoryModal({ record, records, cargo, onClose }: {
                   <button type="button" className={tab === "info" ? "active" : ""} onClick={() => setTab("info")}>Informações adicionais</button>
                   {rga && <button type="button" className={tab === "rga" ? "active" : ""} onClick={() => setTab("rga")}>RGA</button>}
                 </nav>
-                {tab === "valores" ? <div className="tv-history-matrix"><Values record={version} records={records} /></div> : tab === "info" ? <div className="tv-history-additional-info">
+                {tab === "valores" ? <div className="tv-history-matrix"><Values record={version} records={records} />{version.kind === "padrao" && records.filter(item=>item.kind === "excecao" && item.parentId === version.id).map(exception=><details key={exception.id} className="v2-history-exception"><summary>{v2TableDisplayId(exception)} · {exception.perfil || "Todos os perfis"} · {v2Date(exception.inicio)} – {exception.fim ? v2Date(exception.fim) : "Atual"}</summary><p>{exception.local || "Todas as lotações"} · {exception.horasTrabalhadas || "Todas as horas"}</p><Values record={exception} records={records}/>{exception.events.map(event=><p key={event.id}><strong>{event.label}</strong> — {event.detail}</p>)}</details>)}</div> : tab === "info" ? <div className="tv-history-additional-info">
                   <div className="tv-history-info-grid">{info.map(([label, value]) => <div key={label} className="tv-history-data-item"><small>{label}</small>{label === "Base legal" ? <div className="tv-legal-file"><i className="pi pi-file-pdf" aria-hidden="true" /><span>{value}</span>{version.baseLegal && <button type="button" title="Visualizar arquivo" aria-label="Visualizar arquivo" onClick={() => setLegalPreviewId(version.id)}><i className="pi pi-eye" /></button>}</div> : <strong>{value}</strong>}</div>)}</div>
                   <div className="tv-history-info-observation"><small>Observação</small><p>{version.observacao || "—"}</p></div>
                 </div> : rga && <V2RgaHistoryDetails version={version} previous={records.find((item) => item.id === version.previousId)} audit={rga} />}
+                {version.events.filter(event=>event.label === "Exceção encerrada").map(event=><div key={event.id} className="v2-history-exception"><strong>{event.label}</strong><p>{event.detail}</p><small>{event.actor} · {new Date(event.when).toLocaleString("pt-BR", {timeZone:"America/Cuiaba"})}</small></div>)}
               </section></td></tr>}
             </Fragment>;
           })}</tbody>

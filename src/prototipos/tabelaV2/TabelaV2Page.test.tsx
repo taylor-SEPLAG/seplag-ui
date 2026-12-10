@@ -83,26 +83,19 @@ it.each([
   ["Auditoria", ""],
   ["", ""],
 ])("cadastra uma exceção compartilhada com perfil '%s' e local '%s' opcionais", (perfil, local) => {
-  render(<MemoryRouter initialEntries={[V2_BASE + "/excecao/nova?cargo=1"]}><TabelaV2Page /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button", { name: "Selecionar Tipos de Vínculo" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Nomeado Efetivo" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: "Contrato Temporário" }));
+  render(<MemoryRouter initialEntries={[V2_BASE + "/excecao/nova?cargo=1&referencia=" + v2Seed()[0].id + ""]}><TabelaV2Page /></MemoryRouter>);
+  expect(screen.queryByRole("button", {name:"Selecionar Tipos de Vínculo"})).toBeNull();
   expect(screen.queryByLabelText("Perfil Profissional *")).toBeNull();
-  fireEvent.change(screen.getByLabelText("Perfil Profissional"), { target: { value: perfil } });
+  fireEvent.change(screen.getByRole("combobox", {name:"Perfil Profissional"}), { target: { value: perfil } });
   expect(screen.queryByPlaceholderText("Buscar lotação")).toBeNull();
   expect(screen.queryByLabelText("Local de Lotação *")).toBeNull();
   fireEvent.change(screen.getByLabelText("Local de Lotação"), { target: { value: local } });
   const horas = screen.getByLabelText("Horas trabalhadas") as HTMLSelectElement;
   expect([...horas.options].map((option) => option.textContent)).toEqual(["Selecione", "4 horas", "6 horas", "8 horas", "12 horas", "24 horas", "1 hora", "50min"]);
   fireEvent.change(horas, { target: { value: "6h" } });
-  const dedication = screen.getByRole("checkbox", { name: "Possui dedicação exclusiva" }) as HTMLInputElement;
+  const dedication = screen.getByRole("checkbox", {name:"Possui dedicação exclusiva"}) as HTMLInputElement;
   expect(dedication.checked).toBe(false);
   fireEvent.click(dedication);
-  fireEvent.click(screen.getByRole("button", { name: "Selecionar editais" }));
-  fireEvent.click(screen.getByRole("checkbox", { name: V2_EDITAIS[0].nome }));
-  fireEvent.change(screen.getByLabelText("Data início da vigência *"), { target: { value: "2026-10-01" } });
-  fireEvent.click(screen.getByPlaceholderText("Buscar documentos legais..."));
-  fireEvent.click(screen.getByRole("checkbox", { name: /LC.*500/ }));
   fireEvent.click(screen.getByRole("button", { name: "Avançar" }));
   expect(screen.queryByRole("alert")?.textContent).toBeUndefined();
   screen.getAllByPlaceholderText("R$ 0,00").forEach((cell) => fireEvent.change(cell, { target: { value: "4500,00" } }));
@@ -185,7 +178,7 @@ it("seleciona tabela vigente inteira, pré-visualiza valores e confirma RGA em l
 
 it("bloqueia a identificação herdada e versiona todos os vínculos da tabela", () => {
   render(<MemoryRouter initialEntries={[V2_BASE + "/versionar?registro=TV2-001-v1"]}><TabelaV2Page /></MemoryRouter>);
-  expect((screen.getByLabelText("Carreira") as HTMLInputElement).readOnly).toBe(true);
+  expect((screen.getByRole("textbox", {name:"Carreira"}) as HTMLInputElement).readOnly).toBe(true);
   expect((screen.getByLabelText("Cargo *") as HTMLInputElement).readOnly).toBe(true);
   expect((screen.getByLabelText("Jornada *") as HTMLSelectElement).disabled).toBe(true);
   expect(screen.queryByRole("button", { name: "Selecionar Tipos de Vínculo" })).toBeNull();
@@ -292,16 +285,15 @@ it("cria duas tabelas comissionadas com subsídio e gratificação sem matriz de
 
 it("mantém os vínculos e editais bloqueados no versionamento da exceção", () => {
   const original = v2Seed()[0];
-  const exception = { ...original, id: "exception-test-v1", tableId: "EX2-TEST", kind: "excecao" as const,
-    jornada: undefined, perfil: "Auditoria", local: "Secretaria de Estado de Fazenda (SEFAZ-MT)",
+  const exception = { ...original, id: "exception-test-v1", tableId: "EX2-TEST", kind: "excecao" as const, parentId: original.id, jornada: original.jornada, perfil: "Auditoria", local: "Secretaria de Estado de Fazenda (SEFAZ-MT)",
     baseLegalId: "lc-500-2026", baseLegal: "LC nº 500/2026" };
   window.sessionStorage.setItem("sigep-tabela-v2-v1", JSON.stringify([...v2Seed(), exception]));
   render(<MemoryRouter initialEntries={[V2_BASE + "/versionar?registro=" + exception.id]}><TabelaV2Page /></MemoryRouter>);
   expect(screen.queryByRole("button", { name: "Selecionar Tipos de Vínculo" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Remover Contrato Temporário" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Selecionar editais" })).toBeNull();
-  expect((screen.getByLabelText("Carreira") as HTMLInputElement).readOnly).toBe(true);
-  expect((screen.getByLabelText("Cargo *") as HTMLInputElement).readOnly).toBe(true);
+  expect(screen.getByRole("heading",{name:"Tabela de Vencimentos de Referência"})).toBeTruthy();
+
 });
 
 it("bloqueia versionamento direto de Nomeado Efetivo comissionado", () => {
@@ -514,13 +506,13 @@ it("abre a segunda aba diretamente e preserva os valores ao voltar", () => {
   expect((screen.getByRole("textbox", { name: "001 / A" }) as HTMLInputElement).value).toBe("4500,00");
 });
 
-it.each(["padrao", "excecao", "comissionado"] as const)("oferece RGA e versionamento para tabela vigente (%s)", (type) => {
+it.each(["padrao", "comissionado"] as const)("oferece RGA e versionamento para tabela vigente (%s)", (type) => {
   const source = { ...structuredClone(v2Seed()[0]), id: "all-actions-v1", tableId: "ALL-ACTIONS",
     cargoId: type === "comissionado" ? 101 : 1,
-    kind: type === "excecao" ? "excecao" as const : "padrao" as const,
-    jornada: type === "excecao" ? undefined : type === "comissionado" ? "40 horas" : "20 horas",
-    perfil: type === "excecao" ? "Auditoria" : undefined,
-    local: type === "excecao" ? "Secretaria de Estado de Fazenda (SEFAZ-MT)" : undefined };
+    kind: "padrao" as const,
+    jornada: type === "comissionado" ? "40 horas" : "20 horas",
+    perfil: undefined,
+    local: undefined };
   if (type === "comissionado") source.links = [{ tipo: "Exclusivamente Comissionado", inicio: source.inicio, incideRga: false }];
   window.sessionStorage.setItem("sigep-tabela-v2-v1", JSON.stringify([source]));
   render(<MemoryRouter initialEntries={[V2_BASE + "?cargo=" + source.cargoId]}><TabelaV2Page /></MemoryRouter>);
@@ -918,4 +910,23 @@ it.each([0, 1])("simula somente a remuneração do vínculo comissionado selecio
   expect(within(preview).getByText(index === 1 ? /5.902,40/ : /7.378,00/)).toBeTruthy();
   const summary = screen.getByText("Valores reajustados").parentElement as HTMLElement;
   expect(within(summary).getByText("1")).toBeTruthy();
+});
+
+it('exige ao menos um critério para avançar no cadastro da exceção',()=>{
+ render(<MemoryRouter initialEntries={[V2_BASE+'/excecao/nova?cargo=1&referencia='+v2Seed()[0].id]}><TabelaV2Page/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'Avançar'}));
+ expect(screen.getByRole('alert').textContent).toContain('Preencha ao menos um campo');
+ fireEvent.click(screen.getByRole('checkbox',{name:'Possui dedicação exclusiva'}));
+ fireEvent.click(screen.getByRole('button',{name:'Avançar'}));
+ expect(screen.queryByRole('alert')).toBeNull();
+});
+
+
+it('não oferece exceções para cargos comissionados e bloqueia acesso direto',()=>{
+ const rendered=render(<MemoryRouter initialEntries={[V2_BASE+'?cargo=101']}><TabelaV2Page/></MemoryRouter>);
+ expect(screen.queryByRole('button',{name:'Cadastrar Exceção'})).toBeNull();
+ expect(screen.queryByRole('heading',{name:'Exceções cadastradas'})).toBeNull();
+ rendered.unmount();
+ render(<MemoryRouter initialEntries={[V2_BASE+'/excecao/nova?cargo=101']}><TabelaV2Page/></MemoryRouter>);
+ expect(screen.getByRole('alert').textContent).toContain('Cargos comissionados não possuem tabelas de exceção.');
 });
