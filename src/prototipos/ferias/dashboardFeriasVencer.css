@@ -1,36 +1,87 @@
-/* Dashboard de Férias a Vencer — complementa ../ingresso/dashboardIngresso.css (Dashboard do Ingresso). */
+/* Dashboard de Férias a Vencer — complementa ../ingresso/dashboardIngresso.css (mesmo padrão do Dashboard do Ingresso
+   e do Dashboard Nomeados). Aqui ficam só os blocos próprios das férias. */
 
-/* Filtros: quatro campos em vez dos sete do Ingresso. */
-.dfv-page .di-filters { grid-template-columns: 1.6fr 1.2fr 1fr auto; }
-@media (max-width: 850px) { .dfv-page .di-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .dfv-page .di-filters { grid-template-columns: 1fr; } }
+/* Filtros: três campos e o botão. */
+.dfv-page .di-filters { grid-template-columns: 1.6fr 1.2fr 1.2fr auto; }
 
-/* KPIs: a cor vem de --di-cor (o Ingresso fixa as cores por posição). */
+/* Visão geral: a cor de cada card vem de --di-cor (o CSS base fixa as cores pela posição). */
 .dfv-page .di-kpis article,
 .dfv-page .di-kpis article:nth-child(n) {
-  background: linear-gradient(120deg, var(--di-cor) 0%, color-mix(in srgb, var(--di-cor) 80%, #102C50) 100%);
+  background: linear-gradient(120deg, var(--di-cor) 0%, color-mix(in srgb, var(--di-cor) 78%, #102C50) 100%);
   border-color: var(--di-cor);
 }
 
-/* Barras clicáveis como botões (no Ingresso são links). */
-.dfv-page .di-bars button.di-bar-row {
-  display: grid;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  font-size: .75rem;
+/* Abas com a quantidade de períodos. */
+.dfv-tab-qtd { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #fff; color: #2C587A; font-size: .7rem; font-weight: 700; }
+.di-page .di-type-tabs button.active .dfv-tab-qtd { background: #ffffff33; color: #fff; }
+
+/* Retorno de ações. */
+.dfv-aviso { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; padding: 10px 14px; border: 1px solid #B7E1C1; border-radius: 6px; background: #EFFAF2; color: #1E6B34; font-size: .78rem; }
+
+/* Faixas de alerta. */
+.dfv-banners { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 6px; }
+.dfv-banner { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid; border-left-width: 4px; border-radius: 6px; }
+.dfv-banner > i { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; color: #fff; }
+.dfv-banner > div { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dfv-banner strong { font-size: .8rem; }
+.dfv-banner span { font-size: .7rem; color: #5B6B7E; }
+.dfv-banner.vermelho { background: #FEF3F2; border-color: #F4C7C3; border-left-color: #B42318; }
+.dfv-banner.vermelho > i { background: #B42318; }
+.dfv-banner.vermelho strong { color: #B42318; }
+.dfv-banner.laranja { background: #FFF7ED; border-color: #FBD5AE; border-left-color: #D97706; }
+.dfv-banner.laranja > i { background: #D97706; }
+.dfv-banner.laranja strong { color: #B45309; }
+.dfv-page .dfv-banner button { flex-shrink: 0; height: 34px; padding: 0 12px; border-radius: 4px; font-weight: 600; font-size: .75rem; }
+.dfv-page .dfv-banner.vermelho button { background: #B42318; border-color: #B42318; color: #fff; }
+.dfv-page .dfv-banner.laranja button { background: #fff; border-color: #F3B57E; color: #9A3412; }
+
+/* Saldo por prazo: barra empilhada e legenda em colunas (linha inteira dos gráficos). */
+.dfv-page .di-charts .dfv-prazo { min-height: 0; }
+.dfv-prazo-barra { display: flex; gap: 2px; height: 16px; border-radius: 4px; overflow: hidden; background: #F1F4F8; }
+.dfv-prazo-barra > span { display: block; min-width: 4px; }
+.dfv-prazo-legenda { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-top: 14px; }
+.dfv-prazo-legenda > div { display: flex; flex-direction: column; gap: 2px; font-size: .72rem; color: #50677D; }
+.dfv-prazo-legenda > div > span { display: flex; align-items: center; gap: 6px; }
+.dfv-prazo-legenda i { width: 9px; height: 9px; border-radius: 3px; flex-shrink: 0; }
+.dfv-prazo-legenda p { margin: 0; }
+.dfv-prazo-legenda p strong { font-size: 1rem; color: #102C50; }
+.dfv-prazo-legenda small { color: #8597AA; }
+
+/* Barras clicáveis como botões (no Ingresso são links), com o percentual ao lado do total. */
+.dfv-page .di-charts button.di-bar-row {
+  display: grid; grid-template-columns: minmax(120px, 1.2fr) 2fr 72px; gap: 12px; align-items: center;
+  width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font-size: .75rem;
 }
-.dfv-page .di-bars button.di-bar-row:hover .di-bar-label { color: #0866E9; }
+.dfv-page .di-charts button.di-bar-row:hover .di-bar-label { color: #0866E9; }
+.dfv-page .di-charts .di-bar-row strong { white-space: nowrap; }
+.dfv-page .di-charts .di-bar-row strong small { font-weight: 400; color: #7890a5; margin-left: 2px; }
 
-/* Legenda da rosca sem link. */
-.dfv-page .di-distribution-legend > div { display: flex; align-items: center; gap: 8px; font-size: .75rem; color: #50677d; }
-.dfv-page .di-distribution-legend > div > span { flex: 1; }
-.dfv-page .di-distribution-legend > div > i { width: 9px; height: 9px; display: block; border-radius: 3px; flex-shrink: 0; }
-.dfv-page .di-distribution-legend > div > small { min-width: 40px; text-align: right; color: #7890a5; }
+/* Lista. */
+.dfv-page .dfv-lista { margin-top: 18px; }
+.dfv-selecao { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -6px 0 12px; font-size: .75rem; color: #62788f; }
+.dfv-page .dfv-col-check { width: 36px; }
+.dfv-page .dfv-col-check input { width: 15px; height: 15px; min-height: 0; padding: 0; }
+.dfv-page .dfv-col-acao { text-align: right; }
+.dfv-page .dfv-nowrap { white-space: nowrap; }
+.dfv-page .di-table-wrap .dfv-bloco { display: block; margin-top: 3px; color: #71869A; font-size: .7rem; }
+.dfv-prazo-tag { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: .72rem; font-weight: 600; white-space: nowrap; border: 1px solid; }
+.dfv-prazo-tag.vermelho { background: #FEF3F2; border-color: #F4C7C3; color: #B42318; }
+.dfv-prazo-tag.laranja { background: #FFF7ED; border-color: #FBD5AE; color: #C2410C; }
+.dfv-prazo-tag.amarelo { background: #FEFCE8; border-color: #F5DE8B; color: #92600A; }
+.dfv-prazo-tag.verde { background: #F0FAF2; border-color: #B7E1C1; color: #1E6B34; }
+.dfv-page .dfv-btn { display: inline-flex; align-items: center; justify-content: center; height: 34px; padding: 0 12px; border-radius: 4px; color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.dfv-page .dfv-btn:hover { text-decoration: none; filter: brightness(.92); }
+.dfv-page .dfv-btn-primario { background: #3b7df5; }
+.dfv-page .dfv-btn-perigo { background: #B42318; }
+.dfv-page td a.dfv-btn { color: #fff; }
+.dfv-page td a.dfv-btn:hover { text-decoration: none; }
+.dfv-mostrando { margin-right: auto; color: #62788f; }
 
-/* Tabela: linha de apoio abaixo do valor principal. */
-.dfv-page .di-table-wrap .dfv-bloco { display: block; margin-top: 3px; color: #71869a; font-size: .7rem; }
-.dfv-page .di-table-wrap td a { white-space: nowrap; }
+@media (max-width: 850px) {
+  .dfv-page .di-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dfv-banners { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .dfv-page .di-filters { grid-template-columns: 1fr; }
+  .dfv-banner { flex-wrap: wrap; }
+}

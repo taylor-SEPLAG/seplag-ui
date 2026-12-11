@@ -15,18 +15,19 @@ import {
   type LinhaFeriasVencer,
 } from "./feriasVencerModel";
 import { exportarDashboardFeriasVencer } from "./exportarDashboardFeriasVencer";
-// Mesmo layout do Dashboard do Ingresso: breadcrumb, cabeçalho com atualização/exportação, filtros,
-// visão geral, abas, gráficos gerenciais, alertas e lista.
+// Mesmo padrão dos dashboards do Ingresso (Dashboard do Ingresso e Dashboard Nomeados): breadcrumb, cabeçalho com
+// última atualização, filtros, Visão geral em cards, abas, nota explicativa, Gráficos gerenciais e tabela.
 import "../ingresso/dashboardIngresso.css";
 import "./dashboardFeriasVencer.css";
 
 const CORES: Record<FaixaVencimento, string> = {
-  VENCIDO: "#DC162C",
-  ATE_30: "#EA580C",
-  ATE_60: "#D97706",
-  ATE_90: "#6D28D9",
-  ACIMA_90: "#166534",
+  VENCIDO: "#B42318",
+  ATE_30: "#E8730C",
+  ATE_60: "#F2B233",
+  ATE_90: "#7C8DA6",
+  ACIMA_90: "#2F8A3B",
 };
+const COR_VAZIA = "#CBD5E1";
 const ROTULO_CURTO: Record<FaixaVencimento, string> = {
   VENCIDO: "Vencidos",
   ATE_30: "Até 30 dias",
@@ -35,11 +36,13 @@ const ROTULO_CURTO: Record<FaixaVencimento, string> = {
   ACIMA_90: "Mais de 90 dias",
 };
 const TODAS_FAIXAS = FAIXAS_VENCIMENTO.map((f) => f.valor);
-const ABAS: { id: string; rotulo: string; icone: string; faixas: FaixaVencimento[] }[] = [
-  { id: "todos", rotulo: "Todos", icone: "pi-th-large", faixas: TODAS_FAIXAS },
-  { id: "vencidos", rotulo: "Vencidos", icone: "pi-exclamation-circle", faixas: ["VENCIDO"] },
-  { id: "ate90", rotulo: "Vencem em até 90 dias", icone: "pi-clock", faixas: ["ATE_30", "ATE_60", "ATE_90"] },
-  { id: "acima90", rotulo: "Vencem em mais de 90 dias", icone: "pi-calendar", faixas: ["ACIMA_90"] },
+type Aba = { id: string; rotulo: string; faixas: FaixaVencimento[] };
+const ABAS: Aba[] = [
+  { id: "todos", rotulo: "Todos", faixas: TODAS_FAIXAS },
+  { id: "vencidos", rotulo: "Vencidos", faixas: ["VENCIDO"] },
+  { id: "ate30", rotulo: "Até 30 dias", faixas: ["ATE_30"] },
+  { id: "ate90", rotulo: "31 a 90 dias", faixas: ["ATE_60", "ATE_90"] },
+  { id: "acima90", rotulo: "Mais de 90 dias", faixas: ["ACIMA_90"] },
 ];
 const POR_PAGINA = 10;
 const ROTA_AGENDAR = "/prototipos/sigep/ferias/nova/individual";
@@ -48,18 +51,21 @@ const n = (v: number) => v.toLocaleString("pt-BR");
 const dataBr = (iso: string) => (iso ? iso.split("-").reverse().join("/") : "—");
 const isoCuiaba = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "America/Cuiaba" });
 const cor = (valor: string) => ({ "--di-cor": valor }) as CSSProperties;
-const pct = (parte: number, total: number) => (total ? (parte / total) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+const pct = (parte: number, total: number, casas = 1) =>
+  (total ? (parte / total) * 100 : 0).toLocaleString("pt-BR", { maximumFractionDigits: casas });
+const plural = (qtd: number, singular: string, pluralTxt: string) => `${n(qtd)} ${qtd === 1 ? singular : pluralTxt}`;
 const textoPrazo = (dias: number) =>
   dias < 0 ? `Vencido há ${-dias} dia${dias === -1 ? "" : "s"}` : dias === 0 ? "Vence hoje" : `Faltam ${dias} dia${dias === 1 ? "" : "s"}`;
+const tomPrazo = (faixa: FaixaVencimento) =>
+  faixa === "VENCIDO" ? "vermelho" : faixa === "ATE_30" ? "laranja" : faixa === "ACIMA_90" ? "verde" : "amarelo";
 
 /** Dias sem agendamento agrupados por órgão ou vínculo, do maior para o menor. */
 function agruparDias(linhas: readonly LinhaFeriasVencer[], campo: "orgao" | "tipoVinculo") {
-  const mapa = new Map<string, { dias: number; periodos: number; vencidos: number }>();
+  const mapa = new Map<string, { dias: number; periodos: number }>();
   for (const l of linhas) {
-    const atual = mapa.get(l[campo]) ?? { dias: 0, periodos: 0, vencidos: 0 };
+    const atual = mapa.get(l[campo]) ?? { dias: 0, periodos: 0 };
     atual.dias += l.saldoSemAgendamento;
     atual.periodos += 1;
-    if (l.faixa === "VENCIDO") atual.vencidos += 1;
     mapa.set(l[campo], atual);
   }
   return [...mapa.entries()].map(([nome, v]) => ({ nome, ...v })).sort((a, b) => b.dias - a.dias || a.nome.localeCompare(b.nome, "pt-BR"));
@@ -70,19 +76,20 @@ function GraficoBarras({ titulo, linhas, campo, onSelecionar }: {
 }) {
   const [todos, setTodos] = useState(false);
   const grupos = agruparDias(linhas, campo);
+  const total = grupos.reduce((s, g) => s + g.dias, 0);
   const max = Math.max(1, ...grupos.map((g) => g.dias));
   return (
     <section className="di-panel" aria-label={titulo}>
-      <header><h2>{titulo}</h2><span>Dias de férias sem agendamento</span></header>
+      <header><h2>{titulo}</h2><span>Dias sem agendamento</span></header>
       {!grupos.length ? <p className="di-empty">Nenhum saldo para os filtros selecionados.</p> : (
         <div className="di-bars">
           {(todos ? grupos : grupos.slice(0, 10)).map((g) => (
             <button type="button" className="di-bar-row" key={g.nome} onClick={() => onSelecionar(g.nome)}
-              title={`${g.nome}\n${n(g.periodos)} período(s) · ${n(g.vencidos)} vencido(s)`}
+              title={`${g.nome}: ${plural(g.periodos, "período", "períodos")}`}
               aria-label={`Filtrar ${g.nome}: ${g.dias} dias sem agendamento`}>
               <span className="di-bar-label">{g.nome}</span>
               <span className="di-bar-track"><span className="di-bar-segment" style={{ width: `${(g.dias / max) * 100}%` }} /></span>
-              <strong>{n(g.dias)}</strong>
+              <strong>{n(g.dias)} <small>{pct(g.dias, total, 0)}%</small></strong>
             </button>
           ))}
         </div>
@@ -103,6 +110,8 @@ export function DashboardFeriasVencerPage() {
   const [filtros, setFiltros] = useState<FiltrosFeriasVencer>(filtrosFeriasVencerVazios);
   const [aba, setAba] = useState(ABAS[0].id);
   const [pagina, setPagina] = useState(1);
+  const [selecionados, setSelecionados] = useState<Set<string>>(() => new Set());
+  const [aviso, setAviso] = useState("");
   const [exportando, setExportando] = useState(false);
   const [erroExportacao, setErroExportacao] = useState("");
   const listaRef = useRef<HTMLElement>(null);
@@ -110,9 +119,9 @@ export function DashboardFeriasVencerPage() {
   const hoje = isoCuiaba(atualizado);
   const linhas = useMemo(() => montarFeriasAVencer(SERVIDORES_MOCK, registros, hoje), [registros, hoje]);
   const abaAtiva = ABAS.find((a) => a.id === aba) ?? ABAS[0];
-  // Visão geral: todos os prazos (como no Ingresso, as abas recortam só o que vem abaixo delas).
+  // Visão geral com todos os prazos; como nos outros dashboards, as abas recortam o que vem abaixo delas.
   const base = useMemo(() => filtrarFeriasAVencer(linhas, { ...filtros, faixas: TODAS_FAIXAS }), [linhas, filtros]);
-  const visiveis = useMemo(() => filtrarFeriasAVencer(linhas, { ...filtros, faixas: abaAtiva.faixas }), [linhas, filtros, abaAtiva]);
+  const visiveis = useMemo(() => base.filter((l) => abaAtiva.faixas.includes(l.faixa)), [base, abaAtiva]);
   const geral = indicadoresFeriasVencer(base);
   const ind = indicadoresFeriasVencer(visiveis);
 
@@ -121,23 +130,41 @@ export function DashboardFeriasVencerPage() {
 
   const totalPaginas = Math.max(1, Math.ceil(visiveis.length / POR_PAGINA));
   const paginaAtual = Math.min(pagina, totalPaginas);
-  const paginadas = visiveis.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
+  const inicio = (paginaAtual - 1) * POR_PAGINA;
+  const paginadas = visiveis.slice(inicio, inicio + POR_PAGINA);
+  const todosDaPagina = paginadas.length > 0 && paginadas.every((l) => selecionados.has(l.id));
 
-  const atualizar = () => { setRegistros(carregarRegistros()); setAtualizado(new Date()); };
+  const irParaLista = () => listaRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  const atualizar = () => { setRegistros(carregarRegistros()); setAtualizado(new Date()); setAviso(""); };
+  const limparSelecao = () => setSelecionados(new Set());
   const alterar = <K extends keyof FiltrosFeriasVencer>(campo: K, valor: FiltrosFeriasVencer[K]) => {
     setFiltros((atual) => ({ ...atual, [campo]: valor }));
     setPagina(1);
+    limparSelecao();
   };
-  const selecionar = (campo: "orgao" | "tipoVinculo") => (valor: string) => {
-    alterar(campo, valor);
-    listaRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  const trocarAba = (id: string) => { setAba(id); setPagina(1); limparSelecao(); };
+  const selecionarGrafico = (campo: "orgao" | "tipoVinculo") => (valor: string) => { alterar(campo, valor); irParaLista(); };
+  const alternarLinha = (id: string) => setSelecionados((atual) => {
+    const novo = new Set(atual);
+    if (novo.has(id)) novo.delete(id); else novo.add(id);
+    return novo;
+  });
+  const alternarPagina = () => setSelecionados((atual) => {
+    const novo = new Set(atual);
+    paginadas.forEach((l) => (todosDaPagina ? novo.delete(l.id) : novo.add(l.id)));
+    return novo;
+  });
+  const notificar = (alvo: readonly LinhaFeriasVencer[]) => {
+    const chefias = new Set(alvo.map((l) => `${l.orgao}|${l.setor}`)).size;
+    setAviso(`Notificação enviada a ${plural(chefias, "chefia", "chefias")} sobre ${plural(alvo.length, "período", "períodos")} a vencer.`);
   };
+  const notificarSelecionados = () => { notificar(visiveis.filter((l) => selecionados.has(l.id))); limparSelecao(); };
   const exportar = async () => {
     setExportando(true); setErroExportacao("");
     try {
       await exportarDashboardFeriasVencer(visiveis, [
         ["Prazo", abaAtiva.rotulo], ["Servidor", filtros.busca || "Todos"],
-        ["Órgão", filtros.orgao || "Todos"], ["Tipo de vínculo", filtros.tipoVinculo || "Todos"],
+        ["Órgão/Entidade", filtros.orgao || "Todos"], ["Tipo de vínculo", filtros.tipoVinculo || "Todos"],
         ["Data de referência", dataBr(hoje)],
       ]);
     } catch {
@@ -147,37 +174,17 @@ export function DashboardFeriasVencerPage() {
     }
   };
 
+  const vencidos = ind.porFaixa.VENCIDO;
+  const ate30 = ind.porFaixa.ATE_30;
   const kpis = [
-    { titulo: "Servidores com saldo", valor: geral.servidores, cor: "#005996", icone: "pi-users", descricao: `${n(geral.periodos)} período(s) aquisitivo(s) completado(s) sem agendamento.` },
-    { titulo: "Períodos vencidos", valor: geral.porFaixa.VENCIDO.servidores, cor: CORES.VENCIDO, icone: "pi-exclamation-circle", descricao: "Concessivo encerrado; agendar de ofício (US303 RN021)." },
-    { titulo: "Vencem em até 30 dias", valor: geral.porFaixa.ATE_30.servidores, cor: CORES.ATE_30, icone: "pi-clock", descricao: "Registro até o dia 05 do mês anterior ao usufruto." },
-    { titulo: "Vencem em 31 a 90 dias", valor: geral.porFaixa.ATE_60.servidores + geral.porFaixa.ATE_90.servidores, cor: CORES.ATE_90, icone: "pi-calendar", descricao: "Planejar o agendamento com a chefia." },
-    { titulo: "Dias sem agendamento", valor: geral.diasSemAgendamento, cor: "#475569", icone: "pi-calendar-times", descricao: `${n(geral.diasEmRisco)} dia(s) em risco (vencidos e até 90 dias).` },
+    { titulo: "Servidores com saldo", valor: geral.servidores, cor: "#005996", icone: "pi-users", descricao: `${plural(geral.periodos, "período aquisitivo", "períodos aquisitivos")} sem agendamento.` },
+    { titulo: "Períodos vencidos", valor: geral.porFaixa.VENCIDO.servidores, cor: "#B42318", icone: "pi-exclamation-triangle", descricao: `${n(geral.porFaixa.VENCIDO.dias)} dias. Agendamento de ofício obrigatório.` },
+    { titulo: "Vencem em até 30 dias", valor: geral.porFaixa.ATE_30.servidores, cor: "#D97706", icone: "pi-clock", descricao: `${n(geral.porFaixa.ATE_30.dias)} dias. Registro até o dia 05 do mês anterior.` },
+    { titulo: "Vencem em 31 a 90 dias", valor: geral.porFaixa.ATE_60.servidores + geral.porFaixa.ATE_90.servidores, cor: "#6D28D9", icone: "pi-calendar", descricao: "Períodos a planejar com a chefia." },
+    { titulo: "Dias sem agendamento", valor: geral.diasSemAgendamento, cor: "#64748B", icone: "pi-calendar-times", descricao: `${n(geral.diasEmRisco)} dias em risco (${pct(geral.diasEmRisco, geral.diasSemAgendamento, 0)}%): vencidos ou até 90 dias.` },
   ];
-
-  // Rosca: proporção de dias sem agendamento por prazo, no recorte da aba.
-  const distribuicao = FAIXAS_VENCIMENTO.filter((f) => abaAtiva.faixas.includes(f.valor)).map((f) => ({ ...f, dias: ind.porFaixa[f.valor].dias, servidores: ind.porFaixa[f.valor].servidores }));
-  let acumulado = 0;
-  const gradiente = distribuicao.filter((f) => f.dias).map((f) => {
-    const inicio = acumulado;
-    acumulado += (f.dias / Math.max(1, ind.diasSemAgendamento)) * 100;
-    return `${CORES[f.valor]} ${inicio}% ${acumulado}%`;
-  }).join(",");
-
-  const contagemPeriodos = new Map<string, number>();
-  visiveis.forEach((l) => contagemPeriodos.set(`${l.matricula}|${l.tipoVinculo}`, (contagemPeriodos.get(`${l.matricula}|${l.tipoVinculo}`) ?? 0) + 1));
-  const alertas = [
-    ...visiveis.filter((l) => l.faixa === "VENCIDO" || l.faixa === "ATE_30").map((l) => ({
-      id: l.id, linha: l, cor: CORES[l.faixa], icone: l.faixa === "VENCIDO" ? "pi-exclamation-triangle" : "pi-clock",
-      texto: l.faixa === "VENCIDO"
-        ? `Concessivo vencido em ${dataBr(l.fimConcessivo)} · ${n(l.saldoSemAgendamento)} dia(s) sem agendamento`
-        : `Concessivo vence em ${l.diasParaVencer} dia(s) · ${dataBr(l.fimConcessivo)}`,
-    })),
-    ...[...new Map(visiveis.filter((l) => (contagemPeriodos.get(`${l.matricula}|${l.tipoVinculo}`) ?? 0) > 1).map((l) => [`${l.matricula}|${l.tipoVinculo}`, l])).values()].map((l) => ({
-      id: `acumulo-${l.id}`, linha: l, cor: "#7B1FE0", icone: "pi-copy",
-      texto: `Acúmulo de ${contagemPeriodos.get(`${l.matricula}|${l.tipoVinculo}`)} períodos aquisitivos com saldo`,
-    })),
-  ];
+  const contagemAba = (a: Aba) => base.filter((l) => a.faixas.includes(l.faixa)).length;
+  const faixasDaAba = FAIXAS_VENCIMENTO.filter((f) => abaAtiva.faixas.includes(f.valor));
 
   return (
     <PrototypeSystemPage nomeSistema="GESTÃO DE PESSOAS" ambienteSistema="Teste" menuItems={menuGestaoPessoas}>
@@ -186,12 +193,12 @@ export function DashboardFeriasVencerPage() {
         <header className="di-heading">
           <div>
             <h1>Dashboard de Férias a Vencer</h1>
-            <p>Servidores com período aquisitivo completado e saldo de férias sem agendamento. O período concessivo termina 12 meses após o fim do período aquisitivo.</p>
+            <p>Acompanhe os períodos aquisitivos completos com saldo de férias sem agendamento e o prazo do período concessivo.</p>
           </div>
           <div className="di-update">
             <small>Última atualização: {atualizado.toLocaleString("pt-BR", { timeZone: "America/Cuiaba" })}</small>
             <div className="di-update-actions">
-              <button type="button" onClick={atualizar}><i className="pi pi-refresh" />Atualizar dados</button>
+              <button type="button" onClick={atualizar}><i className="pi pi-refresh" aria-hidden="true" />Atualizar dados</button>
               <button type="button" className="di-export-excel" onClick={exportar} disabled={exportando} aria-busy={exportando}>
                 <i className="pi pi-download" aria-hidden="true" />{exportando ? "Exportando..." : "Exportar Excel"}
               </button>
@@ -201,7 +208,7 @@ export function DashboardFeriasVencerPage() {
         {erroExportacao && <p role="alert">{erroExportacao}</p>}
 
         <section className="di-filters" aria-label="Filtros do dashboard">
-          <label>Servidor<input value={filtros.busca} placeholder="Matrícula ou nome" onChange={(e) => alterar("busca", e.target.value)} /></label>
+          <label>Servidor<input value={filtros.busca} placeholder="Pesquisar matrícula ou nome..." onChange={(e) => alterar("busca", e.target.value)} /></label>
           <label>Órgão/Entidade
             <select value={filtros.orgao} onChange={(e) => alterar("orgao", e.target.value)}>
               <option value="">Todos</option>
@@ -214,7 +221,7 @@ export function DashboardFeriasVencerPage() {
               {vinculos.map((v) => <option key={v}>{v}</option>)}
             </select>
           </label>
-          <button type="button" className="di-clear" onClick={() => { setFiltros(filtrosFeriasVencerVazios); setPagina(1); }}>Limpar filtros</button>
+          <button type="button" onClick={() => { setFiltros(filtrosFeriasVencerVazios); setPagina(1); limparSelecao(); }}>Limpar filtros</button>
         </section>
 
         <h2 className="di-section-title">Visão geral</h2>
@@ -231,78 +238,105 @@ export function DashboardFeriasVencerPage() {
         <div className="di-type-tabs" role="tablist" aria-label="Prazo de vencimento">
           {ABAS.map((a) => (
             <button type="button" key={a.id} role="tab" id={`dfv-tab-${a.id}`} aria-controls="dfv-tab-panel" aria-selected={aba === a.id}
-              className={aba === a.id ? "active" : ""} onClick={() => { setAba(a.id); setPagina(1); }}>
-              <i className={`pi ${a.icone}`} aria-hidden="true" />{a.rotulo}
+              className={aba === a.id ? "active" : ""} onClick={() => trocarAba(a.id)}>
+              {a.rotulo} <span className="dfv-tab-qtd">{n(contagemAba(a))}</span>
             </button>
           ))}
         </div>
 
         <div id="dfv-tab-panel" role="tabpanel" aria-labelledby={`dfv-tab-${abaAtiva.id}`}>
+          {aviso && <p role="status" className="dfv-aviso"><i className="pi pi-check-circle" aria-hidden="true" />{aviso}</p>}
+
+          {(vencidos.servidores > 0 || ate30.servidores > 0) && (
+            <section className="dfv-banners" aria-label="Alertas de vencimento">
+              {vencidos.servidores > 0 && (
+                <article className="dfv-banner vermelho">
+                  <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+                  <div>
+                    <strong>{plural(vencidos.servidores, "período", "períodos")} com concessivo vencido · {n(vencidos.dias)} dias</strong>
+                    <span>Agendamento de ofício obrigatório (US303 · RN021).</span>
+                  </div>
+                  <button type="button" onClick={() => { trocarAba("vencidos"); irParaLista(); }}>Resolver agora</button>
+                </article>
+              )}
+              {ate30.servidores > 0 && (
+                <article className="dfv-banner laranja">
+                  <i className="pi pi-clock" aria-hidden="true" />
+                  <div>
+                    <strong>{plural(ate30.servidores, "período vence", "períodos vencem")} em até 30 dias · {n(ate30.dias)} dias</strong>
+                    <span>Registro até o dia 05 do mês anterior ao usufruto.</span>
+                  </div>
+                  <button type="button" onClick={() => notificar(visiveis.filter((l) => l.faixa === "ATE_30"))}>Notificar chefias</button>
+                </article>
+              )}
+            </section>
+          )}
+
           <h2 className="di-section-title">Gráficos gerenciais</h2>
           <div className="di-charts">
-            <GraficoBarras titulo="Saldo por Órgão/Entidade" linhas={visiveis} campo="orgao" onSelecionar={selecionar("orgao")} />
-            <GraficoBarras titulo="Saldo por Tipo de Vínculo" linhas={visiveis} campo="tipoVinculo" onSelecionar={selecionar("tipoVinculo")} />
-            <section className="di-panel di-distribution" aria-label="Distribuição do saldo">
-              <header><h2>Distribuição do Saldo</h2><span>Dias sem agendamento por prazo de vencimento</span></header>
-              <div className="di-donut-layout">
-                <div className="di-donut" role="img" aria-label={`Distribuição de ${ind.diasSemAgendamento} dias por prazo`}
-                  title={distribuicao.map((f) => `${ROTULO_CURTO[f.valor]}: ${f.dias}`).join("; ")}
-                  style={{ background: gradiente ? `conic-gradient(${gradiente})` : "#e5eaf0" }}>
-                  <div><strong>{n(ind.diasSemAgendamento)}</strong><small>dias</small></div>
-                </div>
-                <div className="di-distribution-legend">
-                  {distribuicao.map((f) => (
-                    <div key={f.valor} title={`${f.rotulo}: ${f.dias} dias · ${f.servidores} período(s)`}>
-                      <i style={{ background: CORES[f.valor] }} /><span>{ROTULO_CURTO[f.valor]}</span>
-                      <strong>{n(f.dias)}</strong><small>{pct(f.dias, ind.diasSemAgendamento)}%</small>
+            <section className="di-panel di-distribution dfv-prazo" aria-label="Saldo por prazo de vencimento">
+              <header><h2>Saldo por Prazo de Vencimento</h2><span>{n(ind.diasSemAgendamento)} dias sem agendamento</span></header>
+              <div className="dfv-prazo-barra" role="img" aria-label={faixasDaAba.map((f) => `${ROTULO_CURTO[f.valor]}: ${ind.porFaixa[f.valor].dias} dias`).join("; ")}>
+                {faixasDaAba.filter((f) => ind.porFaixa[f.valor].dias > 0).map((f) => (
+                  <span key={f.valor} style={{ flexGrow: ind.porFaixa[f.valor].dias, background: CORES[f.valor] }} title={`${ROTULO_CURTO[f.valor]}: ${n(ind.porFaixa[f.valor].dias)} dias`} />
+                ))}
+              </div>
+              <div className="dfv-prazo-legenda">
+                {faixasDaAba.map((f) => {
+                  const { dias, servidores } = ind.porFaixa[f.valor];
+                  return (
+                    <div key={f.valor}>
+                      <span><i style={{ background: dias ? CORES[f.valor] : COR_VAZIA }} />{ROTULO_CURTO[f.valor]}</span>
+                      <p><strong>{n(dias)}</strong> dias · {pct(dias, ind.diasSemAgendamento)}%</p>
+                      <small>{plural(servidores, "período", "períodos")}</small>
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             </section>
+            <GraficoBarras titulo="Saldo por Órgão/Entidade" linhas={visiveis} campo="orgao" onSelecionar={selecionarGrafico("orgao")} />
+            <GraficoBarras titulo="Saldo por Tipo de Vínculo" linhas={visiveis} campo="tipoVinculo" onSelecionar={selecionarGrafico("tipoVinculo")} />
           </div>
 
-          <section className="di-panel" aria-label="Alertas de férias">
-            <header><h2>Alertas de Férias</h2><span>Concessivos vencidos, a vencer em até 30 dias e acúmulo de períodos</span></header>
-            <div className="di-alerts">
-              {alertas.map((a) => (
-                <Link key={a.id} to={ROTA_AGENDAR} style={cor(a.cor)} aria-label={`${a.texto}: ${a.linha.nome}`}>
-                  <i className={`pi ${a.icone}`} />
-                  <div><strong>{a.texto}</strong><span>{a.linha.nome} · {a.linha.matricula} · {a.linha.orgao}</span></div>
-                  <i className="pi pi-arrow-right" />
-                </Link>
-              ))}
+          <section ref={listaRef} className="di-panel dfv-lista" aria-label="Servidores com férias a vencer">
+            <header>
+              <h2>Servidores com Férias a Vencer · {plural(visiveis.length, "período", "períodos")}</h2>
+              <span>Ordenado do mais urgente ao menos urgente</span>
+            </header>
+            <div className="dfv-selecao">
+              <span>{plural(selecionados.size, "selecionado", "selecionados")}</span>
+              <button type="button" disabled={!selecionados.size} onClick={notificarSelecionados} aria-label="Notificar chefias dos selecionados">
+                <i className="pi pi-send" aria-hidden="true" />Notificar chefias
+              </button>
             </div>
-            {!alertas.length && <p className="di-empty">Nenhum alerta para os filtros selecionados.</p>}
-          </section>
-
-          <section ref={listaRef} className="di-panel" aria-label="Servidores com férias a vencer">
-            <header><h2>Servidores com Férias a Vencer · {n(visiveis.length)}</h2><span>Do mais urgente para o menos urgente</span></header>
             <div className="di-table-wrap">
               <table aria-label="Férias a vencer">
                 <thead>
                   <tr>
-                    <th>Servidor</th><th>Matrícula / Vínculo</th><th>Órgão/Entidade</th><th>Período aquisitivo</th>
-                    <th>Fim do concessivo</th><th>Prazo</th><th>Saldo sem agendamento</th><th>Ação</th>
+                    <th className="dfv-col-check"><input type="checkbox" aria-label="Selecionar todos da página" checked={todosDaPagina} onChange={alternarPagina} disabled={!paginadas.length} /></th>
+                    <th>Servidor</th><th>Lotação</th><th>Período aquisitivo</th><th>Prazo do concessivo</th><th>Saldo</th><th className="dfv-col-acao">Ação</th>
                   </tr>
                 </thead>
                 <tbody>
                   {paginadas.map((l) => (
                     <tr key={l.id}>
-                      <td><strong>{l.nome}</strong><small className="dfv-bloco">{l.cargo}</small></td>
-                      <td>{l.matricula}<small className="dfv-bloco">{l.tipoVinculo}</small></td>
+                      <td className="dfv-col-check"><input type="checkbox" aria-label={`Selecionar ${l.nome}`} checked={selecionados.has(l.id)} onChange={() => alternarLinha(l.id)} /></td>
+                      <td><strong>{l.nome}</strong><small className="dfv-bloco">{l.matricula} · {l.tipoVinculo} · {l.cargo}</small></td>
                       <td>{l.orgao}<small className="dfv-bloco">{l.setor}</small></td>
-                      <td>{dataBr(l.periodoAquisitivoInicio)} a {dataBr(l.periodoAquisitivoFim)}</td>
-                      <td>{dataBr(l.fimConcessivo)}</td>
+                      <td className="dfv-nowrap">{dataBr(l.periodoAquisitivoInicio)} – {dataBr(l.periodoAquisitivoFim)}</td>
                       <td>
-                        <span className="di-tag" style={{ ...cor(CORES[l.faixa]), color: CORES[l.faixa] }}>{ROTULO_CURTO[l.faixa]}</span>
-                        <small className="dfv-bloco">{textoPrazo(l.diasParaVencer)}</small>
+                        <span className={`dfv-prazo-tag ${tomPrazo(l.faixa)}`}>{textoPrazo(l.diasParaVencer)}</span>
+                        <small className="dfv-bloco">Fim: {dataBr(l.fimConcessivo)}</small>
                       </td>
                       <td>
                         <strong>{n(l.saldoSemAgendamento)} dias</strong>
                         {l.diasLancados > 0 ? <small className="dfv-bloco">{l.diasLancados} de {l.saldoPeriodo} já lançados</small> : null}
                       </td>
-                      <td><Link to={ROTA_AGENDAR} aria-label={`Agendar férias de ${l.nome}`}>Agendar férias</Link></td>
+                      <td className="dfv-col-acao">
+                        {l.faixa === "VENCIDO"
+                          ? <Link className="dfv-btn dfv-btn-perigo" to={ROTA_AGENDAR} aria-label={`Agendar de ofício as férias de ${l.nome}`}>Agendar de ofício</Link>
+                          : <Link className="dfv-btn dfv-btn-primario" to={ROTA_AGENDAR} aria-label={`Agendar férias de ${l.nome}`}>Agendar férias</Link>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -310,6 +344,7 @@ export function DashboardFeriasVencerPage() {
             </div>
             {!visiveis.length && <p className="di-empty">Nenhum servidor encontrado para os filtros selecionados.</p>}
             <div className="di-pagination">
+              <span className="dfv-mostrando">{visiveis.length ? `Mostrando ${inicio + 1}–${inicio + paginadas.length} de ${plural(visiveis.length, "período", "períodos")}` : "Nenhum período"}</span>
               <button type="button" disabled={paginaAtual === 1} onClick={() => setPagina(paginaAtual - 1)}>Anterior</button>
               <span aria-current="page">{paginaAtual} de {totalPaginas}</span>
               <button type="button" disabled={paginaAtual === totalPaginas} onClick={() => setPagina(paginaAtual + 1)}>Próxima</button>
