@@ -1,75 +1,36 @@
-/* Dashboard de Férias a Vencer — complementa dashboardConsolidado.css (Dashboard de vagas). */
+/* Dashboard de Férias a Vencer — complementa ../ingresso/dashboardIngresso.css (Dashboard do Ingresso). */
 
-/* KPI vermelho para os vencidos (o modelo só tem azul, verde, laranja e roxo). */
-.dfv-dashboard .controle-vagas-dashboard-kpi.red { border-top-color: #c2353f; }
-.dfv-dashboard .controle-vagas-dashboard-kpi.red > i { background: #ffe9ea; color: #b42a34; }
+/* Filtros: quatro campos em vez dos sete do Ingresso. */
+.dfv-page .di-filters { grid-template-columns: 1.6fr 1.2fr 1fr auto; }
+@media (max-width: 850px) { .dfv-page .di-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .dfv-page .di-filters { grid-template-columns: 1fr; } }
 
-/* Rosca proporcional (o modelo usa uma rosca decorativa). */
-.dfv-ring {
+/* KPIs: a cor vem de --di-cor (o Ingresso fixa as cores por posição). */
+.dfv-page .di-kpis article,
+.dfv-page .di-kpis article:nth-child(n) {
+  background: linear-gradient(120deg, var(--di-cor) 0%, color-mix(in srgb, var(--di-cor) 80%, #102C50) 100%);
+  border-color: var(--di-cor);
+}
+
+/* Barras clicáveis como botões (no Ingresso são links). */
+.dfv-page .di-bars button.di-bar-row {
   display: grid;
-  width: 8.4rem;
-  height: 8.4rem;
-  place-self: center;
-  place-items: center;
-  border-radius: 50%;
-}
-.dfv-ring > div {
-  display: grid;
-  width: calc(100% - 26px);
-  height: calc(100% - 26px);
-  place-content: center;
-  border-radius: 50%;
-  background: #fff;
-  text-align: center;
-}
-.dfv-ring strong { font-size: 1.35rem; }
-.dfv-ring span { color: #5c748f; font-size: 0.72rem; }
-
-/* Tabelas: o modelo empilha só a primeira coluna; aqui outras células também têm linha de apoio. */
-.dfv-dashboard .controle-vagas-dashboard-table-wrap .dfv-bloco { display: block; margin-top: 0.15rem; }
-.dfv-dashboard .controle-vagas-dashboard-table-wrap .dfv-negative { color: #b42a34; font-weight: 800; }
-
-.dfv-badge {
-  display: inline-block;
-  padding: 0.1rem 0.5rem;
-  border: 1px solid;
-  border-radius: 1rem;
-  font-size: 0.68rem;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.dfv-lista-header { align-items: flex-end; gap: 1rem; }
-.dfv-busca { min-width: 16rem; }
-.dfv-busca input {
   width: 100%;
-  min-height: 2.55rem;
-  padding: 0 0.75rem;
-  border: 1px solid #b9cbe0;
-  border-radius: 0.28rem;
-  color: #304b6b;
-  font: inherit;
-  font-weight: 500;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font-size: .75rem;
 }
+.dfv-page .di-bars button.di-bar-row:hover .di-bar-label { color: #0866E9; }
 
-.dfv-paginacao {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.25rem;
-  color: #526b87;
-  font-size: 0.78rem;
-}
-.dfv-paginacao button {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  place-items: center;
-  border: 1px solid #c9d9e8;
-  border-radius: 0.28rem;
-  background: #fff;
-  color: #1686de;
-  cursor: pointer;
-}
-.dfv-paginacao button:disabled { cursor: default; opacity: 0.45; }
+/* Legenda da rosca sem link. */
+.dfv-page .di-distribution-legend > div { display: flex; align-items: center; gap: 8px; font-size: .75rem; color: #50677d; }
+.dfv-page .di-distribution-legend > div > span { flex: 1; }
+.dfv-page .di-distribution-legend > div > i { width: 9px; height: 9px; display: block; border-radius: 3px; flex-shrink: 0; }
+.dfv-page .di-distribution-legend > div > small { min-width: 40px; text-align: right; color: #7890a5; }
+
+/* Tabela: linha de apoio abaixo do valor principal. */
+.dfv-page .di-table-wrap .dfv-bloco { display: block; margin-top: 3px; color: #71869a; font-size: .7rem; }
+.dfv-page .di-table-wrap td a { white-space: nowrap; }

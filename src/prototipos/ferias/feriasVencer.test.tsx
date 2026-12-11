@@ -136,29 +136,45 @@ describe("tela", () => {
     expect(filhos.some((m) => m.label === "Dashboard de Férias a Vencer" && m.to === "/prototipos/sigep/dashboard-ferias-vencer")).toBe(true);
   });
 
-  it("segue o layout do Dashboard de vagas e filtra pelos prazos marcados", () => {
+  it("segue o layout do Dashboard do Ingresso e recorta pelo prazo nas abas", () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 1, 12) });
     render(<MemoryRouter><DashboardFeriasVencerPage /></MemoryRouter>);
-    expect(document.querySelector(".controle-vagas-dashboard")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Distribuição do saldo" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Saldo por órgão" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Resumo por órgão" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Pontos de atenção" })).toBeTruthy();
+    expect(document.querySelector(".di-page .di-page-frame")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Dashboard de Férias a Vencer" })).toBeTruthy();
+    expect(screen.getByText(/Última atualização:/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Atualizar dados/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Exportar Excel/ })).toBeTruthy();
+    for (const titulo of ["Visão geral", "Gráficos gerenciais", "Saldo por Órgão/Entidade", "Saldo por Tipo de Vínculo", "Distribuição do Saldo", "Alertas de Férias"]) {
+      expect(screen.getByRole("heading", { name: titulo })).toBeTruthy();
+    }
+    expect(screen.getByRole("heading", { name: "Períodos vencidos" })).toBeTruthy();
     const tabela = screen.getByRole("table", { name: "Férias a vencer" });
     expect(within(tabela).getAllByRole("row").length).toBeGreaterThan(1);
 
-    // Deixa marcado só "Vencidos".
-    for (const rotulo of ["Até 30 dias", "31 a 60 dias", "61 a 90 dias", "Mais de 90 dias"]) {
-      fireEvent.click(screen.getByRole("checkbox", { name: rotulo }));
-    }
+    // Aba "Vencidos": a lista só tem concessivos vencidos.
+    fireEvent.click(screen.getByRole("tab", { name: "Vencidos" }));
+    expect(screen.getByRole("tab", { name: "Vencidos" }).getAttribute("aria-selected")).toBe("true");
     const linhas = within(tabela).getAllByRole("row").slice(1);
     expect(linhas.length).toBeGreaterThan(0);
     expect(linhas.every((l) => within(l).queryByText("Vencidos"))).toBe(true);
-    // O último prazo marcado não pode ser desmarcado.
-    fireEvent.click(screen.getByRole("checkbox", { name: "Vencidos" }));
-    expect((screen.getByRole("checkbox", { name: "Vencidos" }) as HTMLInputElement).checked).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: /Limpar/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Todos" }));
     expect(within(tabela).getAllByRole("row").slice(1).some((l) => within(l).queryByText("Até 30 dias"))).toBe(true);
+  });
+
+  it("filtra pelo órgão ao clicar na barra e limpa os filtros", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 11, 1, 12) });
+    render(<MemoryRouter><DashboardFeriasVencerPage /></MemoryRouter>);
+    const painel = screen.getByRole("region", { name: "Saldo por Órgão/Entidade" });
+    const barras = within(painel).getAllByRole("button", { name: /^Filtrar / });
+    const orgao = barras[0].querySelector(".di-bar-label")!.textContent!;
+    fireEvent.click(barras[0]);
+    const combo = screen.getByRole("combobox", { name: /Órgão\/Entidade/ }) as HTMLSelectElement;
+    expect(combo.value).toBe(orgao);
+    const tabela = screen.getByRole("table", { name: "Férias a vencer" });
+    expect(within(tabela).getAllByRole("row").slice(1).every((l) => l.textContent!.includes(orgao))).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+    expect(combo.value).toBe("");
   });
 });
