@@ -2485,6 +2485,7 @@ function App() {
       />
       <Route path="/prototipos/siconform" element={<SiconformPage key="siconform-painel" painel />} />
       <Route path="/prototipos/siconform/inicio" element={<SiconformPage key="siconform-inicio" inicio />} />
+      <Route path="/prototipos/siconform/relatorios" element={<SiconformPage key="siconform-relatorios" relatorios />} />
       <Route path="/prototipos/siconform/notificacoes" element={<SiconformPage key="siconform-notificacoes" notificacoes />} />
       <Route path="/prototipos/siconform/chamados" element={<SiconformPage key="siconform-chamados" />} />
       <Route path="/prototipos/auditoria" element={<PrototiposAuditoriaPage />} />

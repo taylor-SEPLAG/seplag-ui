@@ -1,3 +1,4 @@
+import { Relatorios } from "./Relatorios";
 import corujaSiconform from "./coruja-siconform.png";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
@@ -124,6 +125,7 @@ const apresentacaoAcoes = {
 } as const;
 
 const menu = [
+
   {
     label: "Página Inicial",
     icon: "pi pi-home",
@@ -147,6 +149,7 @@ const menu = [
     visibleOnMenu: true,
     visibleOnRouter: true,
   },
+  { label: "Gerar Relatórios", icon: "pi pi-file", to: "/prototipos/siconform/relatorios", visibleOnMenu: true, visibleOnRouter: true },
 ];
 const dataHora = (valor: string) =>
   new Intl.DateTimeFormat("pt-BR", {
@@ -342,7 +345,8 @@ export function SiconformPage({
   painel = false,
   inicio = false,
   notificacoes = false,
-}: { painel?: boolean; inicio?: boolean; notificacoes?: boolean } = {}) {
+  relatorios = false,
+}: { painel?: boolean; inicio?: boolean; notificacoes?: boolean; relatorios?: boolean } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const [parametros, setParametros] = useSearchParams();
@@ -784,7 +788,7 @@ export function SiconformPage({
                       ? (chamado?.protocolo.replace(/^SC-(\d{4})-(\d+)$/, (_, ano, numero) => `${numero.padStart(4, "0")}/${ano}`) ?? "Solicitação")
                       : inicio
                         ? "Página Inicial"
-                        : notificacoes
+                        : relatorios ? "Gerar Relatórios" : notificacoes
                           ? "Notificações"
                           : painel
                             ? "Painel gerencial"
@@ -805,6 +809,7 @@ export function SiconformPage({
             {feedback}
           </div>
         )}
+        {tela === "lista" && relatorios && <Relatorios chamados={chamados} abrir={abrir} area={area} />}
         {tela === "lista" && painel && (
           <PainelGerencial
             chamados={chamados}
@@ -845,7 +850,7 @@ export function SiconformPage({
             abrir={abrirNotificacao}
           />
         )}
-        {tela === "lista" && !painel && !inicio && !notificacoes && (
+        {tela === "lista" && !painel && !inicio && !notificacoes && !relatorios && (
           <>
             <section className="sc-painel">
               <div className="sc-toolbar">
