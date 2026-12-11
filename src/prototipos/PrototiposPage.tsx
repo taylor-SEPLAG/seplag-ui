@@ -552,6 +552,7 @@ export const menuGestaoPessoas: IMenuSeplag[] = [
     items: [
       { label: "Concessão de Férias", icon: "pi pi-circle-on", to: "/prototipos/sigep/ferias", visibleOnMenu: true, visibleOnRouter: true },
       { label: "Aprovações de Férias", icon: "pi pi-circle-on", to: "/prototipos/sigep/aprovacoes-ferias", visibleOnMenu: true, visibleOnRouter: true },
+      { label: "Dashboard de Férias a Vencer", icon: "pi pi-circle-on", to: "/prototipos/sigep/dashboard-ferias-vencer", visibleOnMenu: true, visibleOnRouter: true },
       { label: "Parametrização de Ocorrências", icon: "pi pi-circle-on", to: "/prototipos/sigep/parametrizacao-licencas", visibleOnMenu: true, visibleOnRouter: true },
       { label: "Gestão de Licenças e Afastamentos", icon: "pi pi-circle-on", to: "/prototipos/sigep/gestao-licencas-afastamentos", visibleOnMenu: true, visibleOnRouter: true },
     ],

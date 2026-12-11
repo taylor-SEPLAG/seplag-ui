@@ -213,6 +213,7 @@ import { PrototiposNovaCessaoExternaPage, PrototiposNovaCessaoInternaPage } from
 import { SigepVisaoSistemaPage } from "./prototipos/SigepVisaoSistemaPage";
 import { PrototiposOrganogramaPage } from "./prototipos/estruturaOrganizacional/OrganogramaPage";
 import { PrototiposFeriasPage } from "./prototipos/ferias/FeriasPages";
+import { DashboardFeriasVencerPage } from "./prototipos/ferias/DashboardFeriasVencerPage";
 import { DireitosBeneficiosPage } from "./prototipos/ferias/DireitosBeneficiosPage";
 import { ParametrizacaoLicencasPage } from './prototipos/licencas/ParametrizacaoLicencasPage';
 import { ParametrizacaoLicencasFormPage } from './prototipos/licencas/FormularioLicenca';
@@ -2034,6 +2035,7 @@ function App() {
       <Route path="/prototipos/sigep/ferias" element={<PrototiposFeriasPage />} />
       {/* Fora de /ferias: o menu marca por prefixo e acenderia também "Concessão de Férias". */}
       <Route path="/prototipos/sigep/aprovacoes-ferias" element={<PrototiposFeriasPage pagina="aprovacoes" />} />
+      <Route path="/prototipos/sigep/dashboard-ferias-vencer" element={<DashboardFeriasVencerPage />} />
       <Route path="/prototipos/sigep/ferias/nova/individual" element={<FeriasIndividualPage />} />
       <Route path="/prototipos/sigep/ferias/nova/coletiva" element={<FeriasColetivaPage />} />
       <Route path="/prototipos/sigep/ferias/nova/lote" element={<FeriasLotePage />} />
